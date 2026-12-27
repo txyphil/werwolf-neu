@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Werwolf</title>
+<title>Werwolf · OG47</title>
 <style>
   body{margin:0;background:#10121f;color:#eee9dc;font:17px/1.5 system-ui,sans-serif}
   main{max-width:430px;margin:0 auto;padding:16px}
@@ -95,10 +95,9 @@
   .codehead h2{margin:0}
   .codehead button{width:auto;font-size:15px;padding:8px 12px}
   button.item{background:#3a2a66}
-  @media (max-width:900px){main{padding-top:78vw}#scene canvas.moon{width:74vw;right:13vw}#scene .bolts{width:96vw;right:2vw;top:-4vw}#scene .halo{width:130vw;right:-15vw}}
+  @media (max-width:900px){main{padding-top:calc(74vw + 34px)}#scene canvas.moon{width:74vw;right:13vw}#scene .bolts{width:96vw;right:2vw;top:-4vw}#scene .halo{width:130vw;right:-15vw}}
   #log{max-height:180px;overflow-y:auto;margin-bottom:6px;overflow-wrap:anywhere}
   #log .old{opacity:.5}
-  #voice{margin-top:4px}
   [hidden]{display:none!important}
   .front canvas{display:block;width:100%;border-radius:10px;border:1px solid #e8c66a88;box-shadow:0 6px 18px #000a}
   .front{padding:12px}
@@ -109,82 +108,103 @@
   .tile .back span{font-size:42px}
   .tile.seen{grid-column:1/-1;order:-1}
   .tile.seen .flip{height:470px;cursor:default}
+  @font-face{font-family:Titel;src:url(data:font/woff2;base64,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) format('woff2')}
+  main{max-width:520px}
+  h1{font-family:Titel,Georgia,serif;font-size:clamp(46px,5.4vw,82px);letter-spacing:3px;margin:0;line-height:1.15;white-space:nowrap;text-shadow:none;
+    background:linear-gradient(180deg,#fffbe8 8%,#ffd76a 40%,#b8741c 58%,#ffe9a8 78%,#8a4a10);-webkit-background-clip:text;background-clip:text;color:transparent;
+    filter:drop-shadow(0 3px 0 #3a1a05) drop-shadow(0 0 22px var(--glow));animation:aura 4s ease-in-out infinite}
+  .sub{font:700 14px Titel,Georgia,serif;letter-spacing:5px;text-align:center;text-transform:uppercase;color:#e9d7ff;text-shadow:0 0 12px var(--glow),0 2px 4px #000;margin-bottom:6px}
+  .sub::before,.sub::after{content:'';display:inline-block;width:42px;height:1px;background:linear-gradient(90deg,transparent,#e8c66a,transparent);vertical-align:middle;margin:0 8px}
+  h2{font-family:Titel,Georgia,serif}
+  @keyframes aura{50%{filter:drop-shadow(0 3px 0 #3a1a05) drop-shadow(0 0 42px var(--glow))}}
+  .log{max-height:180px;overflow-y:auto;margin-bottom:6px;overflow-wrap:anywhere}
+  .log .old{opacity:.5}
+  .grid{grid-template-columns:repeat(auto-fill,minmax(94px,1fr));gap:12px 8px;margin:12px 0}
+  .tile{display:flex;flex-direction:column;align-items:center;gap:2px;text-align:center;overflow-wrap:anywhere;transition:transform .2s,opacity .3s}
+  .tile b{font-size:14px;line-height:1.2}.tile small{font-size:12px;color:#ffe29a;line-height:1.2}
+  .holder{position:relative;width:100%;aspect-ratio:2/3;perspective:800px}
+  .holder .flip,.tile .flip{width:100%;height:100%;margin:0;max-width:none}
+  .holder .face{border-width:2px;border-radius:10px}
+  .holder .back{box-shadow:inset 0 0 0 4px #1b1440,inset 0 0 0 5px #e8c66a77}
+  .tile .back span{font-size:34px}
+  .holder .front{padding:4px}
+  .holder .front h3{font-size:11px;margin:2px 0 4px}
+  .front canvas,.front img{display:block;width:100%;aspect-ratio:1;object-fit:cover;border-radius:6px}
+  .holder i{position:absolute;top:-7px;right:-5px;font-style:normal;font-size:18px;z-index:3;text-shadow:0 0 6px #000}
+  .tile.can{cursor:pointer}.tile.can:hover{transform:translateY(-6px) scale(1.06)}
+  .tile.can:hover .holder{filter:drop-shadow(0 0 10px var(--glow))}
+  .tile.dim{opacity:.5}
+  .tile.sel .face{border-color:#fff;box-shadow:0 0 16px 4px #ffd76a}
+  .tile.mine b{color:#ffe29a}
+  .gone .flip{filter:grayscale(1) brightness(.55);transition:filter .8s}
+  .marked .flip{animation:throb 1.6s ease-in-out infinite}
+  @keyframes throb{50%{transform:scale(.94)}}
+  .burn .flip{animation:char 2.6s both}
+  .slow .flip{animation:char 3.4s 1.4s both}
+  .fire{position:absolute;inset:-8% -6% 0;pointer-events:none;border-radius:40% 40% 10px 10px;opacity:0;mix-blend-mode:screen;z-index:2;
+    background:radial-gradient(ellipse 30% 55% at 25% 100%,#fff3a0,#ff8a00 45%,transparent 72%),radial-gradient(ellipse 34% 75% at 55% 100%,#fff3a0,#ff5a00 45%,transparent 72%),radial-gradient(ellipse 28% 50% at 82% 100%,#ffe070,#e01800 50%,transparent 72%);
+    transform-origin:bottom;animation:flames 2.6s both}
+  .slow .fire{animation:flames 3.4s 1.4s both}
+  @keyframes flames{0%{opacity:0;transform:scale(1,.1)}15%{opacity:1;transform:scale(1.05,.7)}30%{transform:scale(.95,1)}45%{transform:scale(1.08,1.15) skewX(4deg)}60%{opacity:1;transform:scale(.96,1.3) skewX(-4deg)}100%{opacity:0;transform:scale(.8,1.5) translateY(-12%)}}
+  @keyframes char{0%{filter:none}35%{filter:sepia(1) saturate(5) hue-rotate(-20deg) brightness(1.2)}65%{filter:brightness(.25) sepia(1)}100%{filter:grayscale(1) brightness(.55)}}
+  .stage{display:flex;flex-wrap:wrap;justify-content:center;gap:14px;margin:12px 0}
+  .stage .tile{width:150px;animation:zoom .8s both}
+  .stage .tile b{font-size:19px}.stage .tile small{font-size:14px}
+  .stage .front h3{font-size:16px}
+  @keyframes zoom{from{opacity:0;transform:scale(.3)}}
+  .tray{display:flex;justify-content:flex-end;gap:10px}
+  button.potion{width:92px;padding:8px}button.potion svg{width:34px;height:52px;display:block;margin:auto}button.potion span{font-size:13px}
+  button.potion.on{box-shadow:0 0 18px var(--glow)}
+  #tool{position:fixed;left:0;top:0;width:0;height:0;z-index:30;pointer-events:none}
+  #tool svg{position:absolute;width:74px;height:74px;left:-37px;top:-37px;filter:drop-shadow(0 0 12px #c9a0ff);animation:hover 1.8s ease-in-out infinite}
+  @keyframes hover{50%{transform:scale(1.12) rotate(4deg)}}
+  @media (pointer:fine){body.tooling .tile,body.tooling .tile.can{cursor:none}}
+  /* Bewegung, wenn Seherin oder Hexe dran sind */
+  #scene::before{content:'';position:absolute;inset:-20%;opacity:0;transition:opacity 1.2s;pointer-events:none}
+  body[data-phase=seherin] #scene::before{opacity:.75;animation:spin 24s linear infinite;
+    background:repeating-conic-gradient(from 0deg,#8d6bff22 0 6deg,transparent 6deg 24deg),repeating-radial-gradient(circle,transparent 0 70px,#b98cff2a 72px 76px,transparent 78px 130px)}
+  body[data-phase=hexe] #scene::before{opacity:.8;animation:rise-up 7s linear infinite;
+    background:radial-gradient(circle,#6dff9c66 0 7px,transparent 9px) 0 0/190px 230px,radial-gradient(circle,#6dff9c44 0 14px,transparent 17px) 90px 60px/270px 310px}
+  @keyframes spin{to{transform:rotate(360deg)}}
+  @keyframes rise-up{to{transform:translateY(-230px)}}
 </style>
 </head>
 <body data-mood="nacht">
 <div id="scene" aria-hidden="true"></div>
-<main><h1>WERWOLF</h1><div id="app"></div>
-<div id="chat" class="card" hidden><h2>🐺 Rudel-Chat</h2><div id="log"></div>
-<form id="say"><input id="msg" maxlength="200" placeholder="Nur die Werwölfe lesen das" autocomplete="off"><button class="main">Senden</button></form></div>
-<button id="voice" hidden></button><p id="error"></p></main>
+<main><h1>WERWOLF</h1><div class="sub">Das Dorf schläft nie</div><div id="app"></div>
+<div id="chat" class="card" hidden><h2 id="chatTitle">🐺 Rudel-Chat</h2><div class="log"></div>
+<form><input maxlength="200" placeholder="Nur die Werwölfe lesen das" autocomplete="off"><button class="main">Senden</button></form></div>
+<div id="ghosts" class="card" hidden><h2>👻 Chat der Toten</h2><div class="log"></div>
+<form><input maxlength="200" placeholder="Nur die Toten lesen das" autocomplete="off"><button class="main">Senden</button></form></div>
+<p id="error"></p></main>
+<div id="tool" hidden></div>
 <div id="popup" hidden></div>
 <script>
 const app = document.getElementById('app'), popup = document.getElementById('popup'), errorEl = document.getElementById('error');
 let session = JSON.parse(sessionStorage.getItem('werwolf') || 'null'); // pro Tab, so kann man mit mehreren Tabs testen
 let S = null, last = '', picked = [], poisonOpen = false, lastPhase = '', flipped = false, presetOpen = false;
 
-// Rudel-Chat
-const chat = document.getElementById('chat'), log = document.getElementById('log'), msg = document.getElementById('msg');
-document.getElementById('say').onsubmit = e => {
+// Chats: Rudel (Tote lesen nur mit) und Chat der Toten
+const chat = document.getElementById('chat'), ghosts = document.getElementById('ghosts');
+for (const [box, type] of [[chat, 'chat'], [ghosts, 'deadChat']]) box.querySelector('form').onsubmit = e => {
   e.preventDefault();
-  const t = msg.value.trim();
-  if (t) { msg.value = ''; act('chat', { text: t }); }
+  const input = box.querySelector('input'), t = input.value.trim();
+  if (t) { input.value = ''; act(type, { text: t }); }
 };
-function renderChat() {
-  chat.hidden = !S.chat;
-  if (!S.chat) { msg.value = ''; return; }
-  const json = JSON.stringify(S.chat);
+function fill(box, list) {
+  box.hidden = !list;
+  if (!list) { box.querySelector('input').value = ''; return; }
+  const log = box.querySelector('.log'), json = JSON.stringify([list, S.night]);
   if (log.dataset.json === json) return;
   log.dataset.json = json;
-  log.replaceChildren(...S.chat.map(m => el('div', `${m.name}: ${m.text}`, { className: m.night === S.night ? '' : 'old' })));
+  log.replaceChildren(...list.map(m => el('div', `${m.name}: ${m.text}`, { className: m.night === S.night ? '' : 'old' })));
   log.scrollTop = log.scrollHeight;
 }
-
-// Erzählerstimme: nennt nur, wer dran ist, nie wer welche Rolle hat
-const voiceButton = document.getElementById('voice');
-let voiceOn = sessionStorage.getItem('stimme'); // leer = Standard: nur beim Spielleiter an
-const talking = () => voiceOn ? voiceOn === 'an' : !!(S && S.host);
-function say(textToSay) {
-  if (!window.speechSynthesis) return;
-  const u = new SpeechSynthesisUtterance(textToSay);
-  const voices = speechSynthesis.getVoices().filter(v => v.lang.startsWith('de'));
-  u.voice = voices.find(v => /natural|neural|online|google/i.test(v.name)) || voices[0] || null;
-  u.lang = 'de-DE'; u.rate = .88; u.pitch = .75;
-  speechSynthesis.cancel(); speechSynthesis.speak(u);
+function renderChats() {
+  fill(chat, S.chat); fill(ghosts, S.dead);
+  chat.querySelector('form').hidden = !S.me.alive;
+  document.getElementById('chatTitle').textContent = S.me.alive ? '🐺 Rudel-Chat' : '🐺 Rudel-Chat (du liest nur mit)';
 }
-const LINES = {
-  rollen: 'Die Karten sind verteilt. Schaut euch eure Rolle an.',
-  amor: 'Amor erwacht und wählt zwei Verliebte.',
-  liebende: 'Amor schläft ein. Die Verliebten erwachen und sehen sich an.',
-  beschuetzer: 'Der Beschützer erwacht. Wen beschützt du heute Nacht?',
-  woelfe: 'Die Werwölfe erwachen und suchen ihr Opfer.',
-  seherin: 'Die Werwölfe schlafen ein. Die Seherin erwacht.',
-  hexe: 'Die Hexe erwacht.',
-  jaeger: 'Der Jäger ist gefallen. Er hat noch einen Schuss.',
-  abstimmung: 'Die Zeit ist um. Stimmt jetzt ab.',
-};
-function narrate(before) {
-  if (!talking()) return;
-  let line = LINES[S.phase] || '';
-  if (['amor', 'liebende', 'beschuetzer', 'woelfe', 'seherin', 'hexe'].includes(S.phase) && ['rollen', 'ergebnis'].includes(before))
-    line = 'Die Nacht beginnt. Alle schließen die Augen. ' + line;
-  if (S.phase === 'tag') line = 'Das Dorf erwacht. ' + S.news.join(' ');
-  if (S.phase === 'ergebnis') line = S.news.join(' ');
-  if (S.phase === 'ende') line = S.news.join(' ') + ' ' + S.winner;
-  if (line) say(line);
-}
-function renderVoice() {
-  voiceButton.hidden = !window.speechSynthesis;
-  voiceButton.textContent = talking() ? '🔊 Erzählerstimme: an' : '🔇 Erzählerstimme: aus';
-}
-voiceButton.onclick = () => {
-  voiceOn = talking() ? 'aus' : 'an';
-  sessionStorage.setItem('stimme', voiceOn);
-  if (voiceOn === 'an') say('Die Erzählerstimme ist an.'); else speechSynthesis.cancel();
-  renderVoice();
-};
-// Manche Handys erlauben Ton erst, wenn beim ersten Antippen einmal etwas abgespielt wurde
-addEventListener('pointerdown', () => window.speechSynthesis && speechSynthesis.speak(new SpeechSynthesisUtterance('')), { once: true });
 
 async function api(url, body) {
   const res = await fetch(url, { method: 'POST', body: JSON.stringify({ ...session, ...body }) });
@@ -211,17 +231,6 @@ function card(title, ...children) {
 }
 const btn = (text, fn, cls, disabled) => el('button', text, { onclick: fn, className: cls || '', disabled: !!disabled });
 const text = t => el('p', t);
-
-// Liste anklickbarer Personen; max = wie viele man markieren darf
-function chooser(list, max, label, done) {
-  const box = el('div');
-  list.forEach(p => box.append(btn(p.name, () => {
-    picked = picked.includes(p.id) ? picked.filter(x => x !== p.id) : [...picked, p.id].slice(-max);
-    render();
-  }, picked.includes(p.id) ? 'on' : '')));
-  box.append(btn(label, () => done(picked), 'main', picked.length !== max));
-  return box;
-}
 
 function entry() {
   const name = el('input', '', { placeholder: 'Dein Spielername', maxLength: 20 });
@@ -294,6 +303,17 @@ function cardArt(role) {
     const path = new Path2D(d);
     g.save(); g.shadowColor = rim; g.shadowBlur = 18; g.fillStyle = rim; g.translate(dx, -2); g.fill(path); g.restore();
     g.fillStyle = fill; g.fill(path);
+    g.save(); g.clip(path);
+    for (let i = 0; i < 70; i++) { // Falten
+      const x = r() * 540, y = r() * 540, len = 40 + r() * 150, sway = (r() - .5) * 50;
+      g.lineCap = 'round'; g.lineWidth = 2 + r() * 12; g.filter = 'blur(5px)';
+      g.strokeStyle = r() < .6 ? `rgba(0,0,0,${.15 + r() * .25})` : `rgba(255,235,220,${.03 + r() * .08})`;
+      g.beginPath(); g.moveTo(x, y); g.quadraticCurveTo(x + sway, y + len / 2, x + sway * .4, y + len); g.stroke();
+    }
+    g.filter = 'blur(9px)'; g.lineWidth = 16; g.strokeStyle = rim; g.globalAlpha = .55; // Streiflicht am Rand
+    g.translate(-9, 5); g.stroke(path); g.translate(9, -5); g.filter = 'none'; g.globalAlpha = 1;
+    for (let i = 0; i < 2600; i++) { g.fillStyle = r() < .5 ? 'rgba(255,240,230,.07)' : 'rgba(0,0,0,.2)'; g.fillRect(r() * 540, r() * 540, 1 + r() * 2, 1 + r() * 3); }
+    g.restore();
   };
   const smoke = (x, y, spread, color, n) => { for (let i = 0; i < n; i++) glow(x + (r() - .5) * spread, y + (r() - .5) * spread * .45, 18 + r() * 60, color); };
   const sky = (top, bottom, moonX, moonY, moonR, moon = '#f6f0d2') => {
@@ -494,21 +514,35 @@ const ROLES = {
     info: 'Du hast keine besondere Fähigkeit. Beobachte genau, diskutiere mit und stimme die Werwölfe raus.' },
 };
 
-function makeCard(role) {
+// Kartentisch, Werkzeuge und Spielablauf
+let tool = null, peek = false, built = '';
+const seenDead = new Set(), seenOpen = new Set();
+const ASCII = { Werwolf: 'werwolf', Hexe: 'hexe', Seherin: 'seherin', Amor: 'amor', 'Beschützer': 'beschuetzer', 'Jäger': 'jaeger',
+  'Alter Mann': 'altermann', 'Sündenbock': 'suendenbock', 'Bürgermeister': 'buergermeister', Dorfbewohner: 'dorfbewohner' };
+const ownPhotos = {}; // eigene Bilder (karte-werwolf.jpg usw.) ersetzen die gemalten
+for (const [role, file] of Object.entries(ASCII)) {
+  const img = new Image();
+  img.onload = () => { ownPhotos[role] = img.src; built = ''; render(); };
+  img.src = `karte-${file}.jpg`;
+}
+const picture = role => ownPhotos[role] ? el('img', '', { src: ownPhotos[role], alt: role }) : cardArt(role);
+
+function makeCard(role, animate, big) {
   const R = role && ROLES[role];
   const flip = el('div', '', { className: 'flip' });
   flip.innerHTML = `<div class="inner"><div class="face back"><span>☾</span></div>
     <div class="face front" style="--c:${R ? R.color : '#222'}"></div></div>`;
   if (R) {
-    const front = flip.querySelector('.front');
-    front.append(el('h3', role), cardArt(role), el('p', R.info));
+    flip.querySelector('.front').append(el('h3', role), picture(role), ...(big ? [el('p', R.info)] : []));
+    if (animate) requestAnimationFrame(() => requestAnimationFrame(() => flip.classList.add('open')));
+    else flip.classList.add('open');
   }
   return flip;
 }
 
 function roleCard(footer) {
-  const flip = makeCard(S.me.role);
-  if (flipped) flip.classList.add('open');
+  const flip = makeCard(S.me.role, false, true);
+  flip.classList.toggle('open', flipped);
   const toggle = btn(flipped ? 'Karte verdecken' : 'Karte aufdecken', () => {
     flipped = !flipped; flip.classList.toggle('open', flipped);
     toggle.textContent = flipped ? 'Karte verdecken' : 'Karte aufdecken';
@@ -516,98 +550,182 @@ function roleCard(footer) {
   return card('Deine Karte', flip, toggle, footer);
 }
 
+// Alle Spieler als Karten. o: pick(p), can(p), sel, grey(p), face(p), note(p)
+function board(o = {}) {
+  const grid = el('div', '', { className: 'grid' });
+  S.players.forEach(p => {
+    const mine = p.id === S.me.id;
+    let role = null;
+    if (S.phase === 'ende' || (!p.alive && p.role)) role = p.role;
+    else if (S.seerResult && S.seerResult.id === p.id) role = S.seerResult.role;
+    else if (mine && peek && !o.pick) role = p.role;
+    const can = o.pick && (!o.can || o.can(p));
+    const tile = el('div', '', { className: 'tile' + (can ? ' can' : '') + (o.pick && !can ? ' dim' : '') +
+      (o.sel && o.sel.includes(p.id) ? ' sel' : '') + (mine ? ' mine' : '') });
+    const key = p.id + role;
+    const flip = makeCard(role, role && !seenOpen.has(key));
+    if (role) seenOpen.add(key);
+    const holder = el('div', '', { className: 'holder' });
+    holder.append(flip);
+    const dead = !p.alive;
+    if (dead) {
+      holder.classList.add('gone');
+      if (!seenDead.has(p.id)) { seenDead.add(p.id); holder.classList.add('burn'); holder.append(el('div', '', { className: 'fire' })); }
+    } else if (o.grey && o.grey(p)) holder.classList.add('gone', 'marked');
+    const badge = (S.partner && S.partner.id === p.id ? '💞' : '') + (!mine && S.me.role === 'Werwolf' && p.role === 'Werwolf' && S.phase !== 'rollen' ? '🐺' : '') + (dead ? '💀' : '');
+    if (badge) holder.append(el('i', badge));
+    tile.append(holder, el('b', p.name + (mine ? ' (du)' : '')));
+    if (o.note && o.note(p)) tile.append(el('small', o.note(p)));
+    if (can) tile.onclick = () => o.pick(p);
+    else if (mine && !o.pick && p.role && p.alive && S.phase !== 'ende') tile.onclick = () => { peek = !peek; render(); };
+    grid.append(tile);
+  });
+  return grid;
+}
+
+const choose = (id, max) => { picked = picked.includes(id) ? picked.filter(x => x !== id) : [...picked, id].slice(-max); render(); };
+
+// Abstimmung mit "wer wen gewählt hat": nur die Gewählten, groß
+function voteStage() {
+  const stage = el('div', '', { className: 'stage' });
+  const burnt = S.burn || [];
+  const ids = [...new Set([...S.tally.map(t => t.id), ...burnt])];
+  ids.forEach((id, i) => {
+    const p = S.players.find(x => x.id === id), t = S.tally.find(x => x.id === id);
+    const tile = el('div', '', { className: 'tile', style: `animation-delay:${i * .15}s` });
+    const holder = el('div', '', { className: 'holder' });
+    const out = burnt.includes(id);
+    holder.append(makeCard(out && p.role ? p.role : null, true));
+    if (out) { holder.classList.add('gone', 'burn', 'slow'); holder.append(el('div', '', { className: 'fire' })); seenDead.add(id); seenOpen.add(id + p.role); }
+    tile.append(holder, el('b', p.name), el('small', t ? `${t.n} ${t.n === 1 ? 'Stimme' : 'Stimmen'}` : 'stirbt mit'));
+    if (t && t.voters) tile.append(el('small', 'von ' + t.voters.join(', ')));
+    stage.append(tile);
+  });
+  return stage;
+}
+
 function actionCard() {
-  const me = S.me, living = S.players.filter(p => p.alive), others = living.filter(p => p.id !== me.id);
+  const me = S.me, living = S.players.filter(p => p.alive);
   const notPartner = p => !S.partner || p.id !== S.partner.id;
   const news = () => S.news.map(text);
   const hostBtn = (label, type) => S.host ? btn(label, () => act(type), 'main') : text('Warte auf den Spielleiter.');
+  const village = (...kids) => { const c = card(...kids); c.classList.add('wide'); return c; };
+  const counts = p => { const t = (S.tally || []).find(x => x.id === p.id); return t ? `${t.n} ${t.n === 1 ? 'Stimme' : 'Stimmen'}` : ''; };
+  const showVotes = S.cfg.showVoters && S.tally && S.tally.length;
 
-  if (S.phase === 'lobby') return lobby();
-  if (S.phase === 'rollen') return roleCard(hostBtn('Die Nacht beginnen', 'night'));
-  const tally = () => (S.tally || []).map(t => el('div', `${t.name}: ${t.n} ${t.n === 1 ? 'Stimme' : 'Stimmen'}` +
-    (t.voters ? ` (von ${t.voters.join(', ')})` : '')));
+  if (S.phase === 'lobby') return [lobby(), village('Am Tisch', board())];
+  if (S.phase === 'rollen') return [roleCard(hostBtn('Die Nacht beginnen', 'night')), village('Am Tisch', board())];
   if (S.phase === 'tag') {
-    const t = S.secondsLeft, clock = Math.floor(t / 60) + ':' + String(t % 60).padStart(2, '0');
-    return card('☀️ Das Dorf erwacht', ...news(), text('Diskutiert: Wer ist ein Werwolf?'),
-      el('div', '⏱ ' + clock, { className: 'clock' }), text('Danach könnt ihr abstimmen.'),
-      S.host ? btn('Diskussion beenden', () => act('voteStart')) : null);
+    return [village('☀️ Das Dorf erwacht', ...news(), text('Diskutiert: Wer ist ein Werwolf?'),
+      el('div', '', { className: 'clock', id: 'clock' }), board(),
+      S.host ? btn('Diskussion beenden', () => act('voteStart')) : null)];
   }
-  if (S.phase === 'ergebnis') return card('Abstimmungsergebnis', ...tally(), ...news(), hostBtn('Nächste Nacht', 'night'));
-  if (S.phase === 'ende') return card('🏆 ' + S.winner, ...tally(), ...news(), S.host ? btn('Neue Runde', () => act('again'), 'main') : null);
+  if (S.phase === 'ergebnis' || S.phase === 'ende') {
+    const title = S.phase === 'ende' ? '🏆 ' + S.winner : 'Das Dorf hat entschieden';
+    const next = S.phase === 'ergebnis' ? hostBtn('Nächste Nacht', 'night') : S.host ? btn('Neue Runde', () => act('again'), 'main') : null;
+    const stage = showVotes ? voteStage() : null;
+    if (S.phase === 'ergebnis') return [village(title, stage, ...news(), stage ? null : board({ note: counts }), next)];
+    return [village(title, stage, ...news(), text('Das waren alle Rollen:'), board({ note: p => p.role }), next)];
+  }
   if (S.phase === 'abstimmung') {
-    const c = card('🗳️ Abstimmung', ...news(), text(`${S.voteCount} von ${living.length} haben abgestimmt.`));
-    if (me.alive) {
-      c.append(text('Tippe die Person an, die raus soll:'));
-      others.filter(notPartner).forEach(p => c.append(btn(p.name + (S.voted === p.id ? ' ✔' : ''),
-        () => act('vote', { id: p.id }), S.voted === p.id ? 'on' : '')));
-    }
-    if (S.host) c.append(btn('Abstimmung jetzt beenden', () => act('voteEnd')));
-    return c;
+    return [village('🗳️ Abstimmung', ...news(), text(`${S.voteCount} von ${living.length} haben abgestimmt.`),
+      text(me.alive ? 'Tippe auf die Karte der Person, die raus soll.' : 'Du schaust als Geist zu.'),
+      board(me.alive ? { pick: p => act('vote', { id: p.id }), can: p => p.alive && p.id !== me.id && notPartner(p),
+        sel: [S.voted], note: p => S.voted === p.id ? '✔ deine Stimme' : '' } : {}),
+      S.host ? btn('Abstimmung jetzt beenden', () => act('voteEnd')) : null)];
   }
-
   if (S.phase === 'jaeger') {
-    const c = card('🏹 Der Jäger schießt', ...news());
-    if (me.id === S.hunter) c.append(text('Du bist gestorben. Wen nimmst du mit?'), chooser(others, 1, 'Schießen', ids => act('shoot', { id: ids[0] })));
-    else c.append(text('Wartet, der Jäger wählt noch jemanden aus.'));
-    if (S.host) c.append(btn('Schritt überspringen', () => act('skip')));
-    return c;
+    const me2 = me.id === S.hunter;
+    return [village('🏹 Der Jäger schießt', ...news(), text(me2 ? 'Tippe auf die Person, die du mitnimmst.' : 'Wartet, der Jäger zielt noch.'),
+      board(me2 ? { pick: p => choose(p.id, 1), can: p => p.alive && p.id !== me.id, sel: picked } : {}),
+      me2 ? btn('Schießen', () => act('shoot', { id: picked[0] }), 'main', picked.length !== 1) : null,
+      S.host ? btn('Schritt überspringen', () => act('skip')) : null)];
   }
 
-  // Nacht: nur wer dran ist, sieht Knöpfe
-  const c = card(TITLES[S.phase], el('small', 'Nacht ' + S.night));
-  const mine = me.alive && !(S.powerless && ['seherin', 'hexe', 'beschuetzer'].includes(S.phase)) && me.role === { beschuetzer: 'Beschützer', amor: 'Amor', woelfe: 'Werwolf', seherin: 'Seherin', hexe: 'Hexe' }[S.phase];
-  if (S.phase === 'amor' && mine) c.append(text('Wähle zwei Personen, die sich verlieben.'),
-    chooser(living, 2, 'Verlieben', ids => act('amor', { ids })));
+  // Nacht
+  const c = village(TITLES[S.phase], el('small', 'Nacht ' + S.night));
+  const mine = me.alive && !(S.powerless && ['seherin', 'hexe', 'beschuetzer'].includes(S.phase)) &&
+    me.role === { beschuetzer: 'Beschützer', amor: 'Amor', woelfe: 'Werwolf', seherin: 'Seherin', hexe: 'Hexe' }[S.phase];
+  const ghost = S.ghost ? p => p.id === S.ghost.victim || p.id === S.ghost.poisoned : null;
+  if (S.phase === 'amor' && mine) c.append(text('Tippe auf zwei Karten, die sich verlieben sollen.'),
+    board({ pick: p => choose(p.id, 2), can: p => p.alive, sel: picked }),
+    btn('Verlieben', () => act('amor', { ids: picked }), 'main', picked.length !== 2));
   else if (S.phase === 'beschuetzer' && mine) c.append(text('Wen beschützt du heute Nacht?'),
-    chooser(living.filter(p => p.id !== S.lastGuard), 1, 'Beschützen', ids => act('guard', { id: ids[0] })));
-  else if (S.phase === 'woelfe' && mine) {
-    c.append(text('Wen wollt ihr töten? Alle Werwölfe müssen dieselbe Person wählen.'),
-      chooser(others.filter(p => p.role !== 'Werwolf' && notPartner(p)), 1, 'Opfer wählen', ids => act('wolf', { id: ids[0] })));
-    (S.wolfVotes || []).forEach(v => c.append(text(v)));
-  } else if (S.phase === 'seherin' && mine) {
-    c.append(text(S.seerResult ? `Das ist die Karte von ${S.seerResult.name}.` : 'Tippe auf eine Karte, um sie aufzudecken.'));
-    const grid = el('div', '', { className: 'grid' });
-    others.forEach(p => {
-      const seen = S.seerResult && S.seerResult.id === p.id;
-      const tile = el('div', '', { className: 'tile' });
-      const flip = makeCard(seen ? S.seerResult.role : null);
-      if (seen) requestAnimationFrame(() => requestAnimationFrame(() => flip.classList.add('open')));
-      else if (!S.seerResult) flip.onclick = () => act('see', { id: p.id });
-      tile.append(el('b', p.name), flip);
-      if (seen) tile.classList.add('seen');
-      grid.append(tile);
-    });
-    c.append(grid);
-    if (S.seerResult) c.append(btn('Augen schließen', () => act('seeDone'), 'main'));
-  } else if (S.phase === 'hexe' && mine && S.witch.step === 'heal') {
-    c.append(text(`Die Werwölfe haben ${S.witch.victim} gewählt. Willst du ${S.witch.victim} retten?`),
-      btn('Ja, retten', () => act('heal', { yes: true }), 'main'), btn('Nein, nicht retten', () => act('heal', { yes: false })));
-  } else if (S.phase === 'hexe' && mine && S.witch.step === 'poison') {
-    c.append(text('Willst du den Gifttrank benutzen?'));
-    if (poisonOpen) c.append(chooser(others, 1, 'Vergiften', ids => act('poison', { id: ids[0] })));
-    else c.append(btn('Ja', () => { poisonOpen = true; render(); }, 'main'));
-    c.append(btn('Nein', () => act('poison', {})));
-  } else c.append(text(me.alive ? 'Du schläfst. Augen zu!' : 'Du bist tot und schaust nicht hin.'));
+    board({ pick: p => choose(p.id, 1), can: p => p.alive && p.id !== S.lastGuard, sel: picked }),
+    btn('Beschützen', () => act('guard', { id: picked[0] }), 'main', picked.length !== 1));
+  else if (S.phase === 'woelfe' && mine) c.append(text('Wen wollt ihr töten? Alle Werwölfe müssen dieselbe Person wählen.'),
+    board({ pick: p => choose(p.id, 1), can: p => p.alive && p.id !== me.id && p.role !== 'Werwolf' && notPartner(p), sel: picked }),
+    ...(S.wolfVotes || []).map(text), btn('Opfer wählen', () => act('wolf', { id: picked[0] }), 'main', picked.length !== 1));
+  else if (S.phase === 'seherin' && mine) {
+    if (S.seerResult) c.append(text(`Du siehst: ${S.seerResult.name} ist ${S.seerResult.role}.`), board(),
+      btn('Augen schließen', () => act('seeDone'), 'main'));
+    else c.append(text('Führe dein Auge auf eine Karte und tippe sie an.'),
+      board({ pick: p => act('see', { id: p.id }), can: p => p.alive && p.id !== me.id }));
+  } else if (S.phase === 'hexe' && mine) {
+    const w = S.witch;
+    const potion = (kind, label, ok) => {
+      const b = btn('', () => { tool = tool === kind ? null : kind; render(); }, 'potion' + (tool === kind ? ' on' : ''), !ok);
+      b.innerHTML = ICONS[kind]; b.append(el('span', ok ? label : 'verbraucht'));
+      return b;
+    };
+    const tray = el('div', '', { className: 'tray' });
+    tray.append(potion('heal', 'Heiltrank', w.canHeal), potion('poison', 'Gifttrank', w.canPoison));
+    const victim = S.players.find(p => p.id === w.victim);
+    c.append(text(victim ? (w.healed ? `${victim.name} ist gerettet.` : `${victim.name} wurde von den Werwölfen erwischt.`) : 'Heute Nacht hat es niemanden erwischt.'),
+      text('Wähle einen Trank und tippe dann auf eine Karte.'), tray,
+      board({
+        pick: tool ? p => { const t = tool; tool = null; act(t, { id: p.id }); } : null,
+        can: p => p.alive && (tool === 'heal' ? p.id === w.victim && !w.healed : p.id !== me.id && p.id !== w.poisoned),
+        grey: p => (p.id === w.victim && !w.healed) || p.id === w.poisoned,
+      }),
+      btn('Augen schließen', () => act('witchDone'), 'main'));
+  } else {
+    c.append(text(me.alive ? 'Du schläfst. Augen zu!' : 'Du bist ein Geist und siehst, was passiert.'), board({ grey: ghost }));
+    if (S.wolfVotes) c.append(...S.wolfVotes.map(text));
+  }
   if (S.host) c.append(btn('Schritt überspringen (falls jemand fehlt)', () => act('skip')));
-  return c;
+  return [c];
+}
+
+const ICONS = {
+  eye: '<svg viewBox="0 0 100 70"><defs><radialGradient id="ir"><stop offset="0" stop-color="#fff6c0"/><stop offset=".5" stop-color="#8d6bff"/><stop offset="1" stop-color="#1b0b4a"/></radialGradient></defs><path d="M3 35Q50 -14 97 35Q50 84 3 35Z" fill="#eee9ff" stroke="#b98cff" stroke-width="4"/><circle cx="50" cy="35" r="21" fill="url(#ir)"/><circle cx="50" cy="35" r="8" fill="#08030f"/><circle cx="43" cy="28" r="5" fill="#fff"/></svg>',
+  heal: '<svg viewBox="0 0 60 90"><path d="M23 6H37V30Q55 42 55 62Q55 86 30 86Q5 86 5 62Q5 42 23 30Z" fill="#ffffff22" stroke="#dfffe8" stroke-width="3"/><path d="M9 55Q22 48 32 55T51 55Q57 82 30 82Q3 82 9 55Z" fill="#2fe06b"/><rect x="21" y="1" width="18" height="10" rx="3" fill="#8a5a2c"/><circle cx="22" cy="66" r="4" fill="#d5ffe0"/><circle cx="35" cy="72" r="2.5" fill="#d5ffe0"/><path d="M14 56Q10 66 15 74" stroke="#fff" stroke-width="3" fill="none"/></svg>',
+  poison: '<svg viewBox="0 0 60 90"><path d="M23 6H37V30Q55 42 55 62Q55 86 30 86Q5 86 5 62Q5 42 23 30Z" fill="#ffffff22" stroke="#ffe0e0" stroke-width="3"/><path d="M9 55Q22 48 32 55T51 55Q57 82 30 82Q3 82 9 55Z" fill="#e8213a"/><rect x="21" y="1" width="18" height="10" rx="3" fill="#3a2a2a"/><circle cx="22" cy="66" r="4" fill="#ffc2c8"/><circle cx="35" cy="72" r="2.5" fill="#ffc2c8"/><path d="M14 56Q10 66 15 74" stroke="#fff" stroke-width="3" fill="none"/></svg>',
+};
+
+// Das Werkzeug folgt Maus oder Finger
+const pointer = document.getElementById('tool');
+addEventListener('pointermove', movePointer); addEventListener('pointerdown', movePointer);
+function movePointer(e) { pointer.style.transform = `translate(${e.clientX}px,${e.clientY}px)`; }
+function renderTool() {
+  const me = S && S.me;
+  const kind = !me || !me.alive || S.powerless ? null :
+    S.phase === 'seherin' && me.role === 'Seherin' && !S.seerResult ? 'eye' :
+    S.phase === 'hexe' && me.role === 'Hexe' ? tool : null;
+  pointer.hidden = !kind;
+  document.body.classList.toggle('tooling', !!kind);
+  if (kind && pointer.dataset.kind !== kind) { pointer.dataset.kind = kind; pointer.innerHTML = ICONS[kind]; }
 }
 
 function render() {
   if (!S) return;
-  const me = S.me;
-  const list = card('Spieler', ...S.players.map(p =>
-    el('div', p.name + (p.id === me.id ? ' (du)' : '') + (p.role && p.id !== me.id && S.phase !== 'rollen' ? ' – ' + p.role : ''), { className: p.alive ? '' : 'dead' })));
-  const mine = me.role && S.phase !== 'rollen' && card('Deine Rolle: ' + me.role,
-    S.partner && text('💞 Verliebt in ' + S.partner.name), !me.alive && text('Du bist gestorben.'));
-  app.replaceChildren(...[actionCard(), mine, list].filter(Boolean));
-
-  renderChat(); renderVoice();
+  if (S.phase === 'lobby' || S.phase === 'rollen') { seenDead.clear(); seenOpen.clear(); }
+  // Nur neu aufbauen, wenn sich wirklich etwas geändert hat, sonst würden Animationen neu starten
+  const { chat: _a, dead: _b, secondsLeft, ...rest } = S;
+  const key = JSON.stringify([rest, picked, presetOpen, tool, peek]);
+  if (key !== built) { built = key; app.replaceChildren(...actionCard()); }
+  const clock = document.getElementById('clock');
+  if (clock) clock.textContent = '⏱ ' + Math.floor(secondsLeft / 60) + ':' + String(secondsLeft % 60).padStart(2, '0');
+  renderChats(); renderTool();
   popup.hidden = !(S.phase === 'liebende' && S.partner && !S.loveSeen);
-  if (!popup.hidden) popup.replaceChildren(card('💞 Du bist verliebt in ' + S.partner.name,
-    text('Stirbt einer von euch, durch die Werwölfe, das Gift oder die Abstimmung, stirbt der andere mit.'),
-    text('Ihr seid ein eigenes Team, egal welche Rollen ihr habt. Ihr gewinnt, wenn nur ihr zwei übrig seid.'),
-    text('Schaut euch jetzt an.'),
-    btn('Verstanden', () => act('loveOk'), 'main')));
+  if (!popup.hidden && popup.dataset.partner !== S.partner.id + S.night) {
+    popup.dataset.partner = S.partner.id + S.night;
+    popup.replaceChildren(card('💞 Du bist verliebt in ' + S.partner.name,
+      text('Stirbt einer von euch, durch die Werwölfe, das Gift oder die Abstimmung, stirbt der andere mit.'),
+      text('Ihr seid ein eigenes Team, egal welche Rollen ihr habt. Ihr gewinnt, wenn nur ihr zwei übrig seid.'),
+      text('Schaut euch jetzt an.'),
+      btn('Verstanden', () => act('loveOk'), 'main')));
+  }
 }
 
 function update(data) {
@@ -615,12 +733,14 @@ function update(data) {
   if (json === last) return;
   last = json; S = data;
   const phase = S.phase + S.night;
-  if (phase !== lastPhase) { const before = lastPhase.replace(/\d+$/, ''); narrate(before); lastPhase = phase; flipped = false; picked = []; poisonOpen = false; errorEl.textContent = '';
+  if (phase !== lastPhase) {
+    lastPhase = phase; flipped = false; peek = false; picked = []; tool = null; errorEl.textContent = '';
+    document.body.dataset.phase = S.phase;
     document.body.dataset.mood = { tag: 'tag', abstimmung: 'vote', ergebnis: 'vote', liebende: 'love', amor: 'love', ende: 'tag' }[S.phase] || 'nacht';
-    app.classList.add('new'); setTimeout(() => app.classList.remove('new'), 1100); }
+    app.classList.add('new'); setTimeout(() => app.classList.remove('new'), 1100);
+  }
   render();
 }
-
 
 // Berge, Tannenwald und See. Der Himmel bleibt durchsichtig, damit die Farben wechseln.
 function landscape(cv) {
@@ -794,7 +914,7 @@ async function poll() {
   try { update(await api('/api/state')); }
   catch (e) {
     errorEl.textContent = e.message;
-    if (/Raum/.test(e.message)) { session = null; S = null; last = ''; popup.hidden = true; sessionStorage.removeItem('werwolf'); lastPhase = ''; chat.hidden = voiceButton.hidden = true; document.body.dataset.mood = 'nacht'; return entry(); }
+    if (/Raum/.test(e.message)) { session = null; S = null; last = ''; popup.hidden = true; sessionStorage.removeItem('werwolf'); lastPhase = ''; built = ''; chat.hidden = ghosts.hidden = pointer.hidden = true; document.body.dataset.mood = 'nacht'; return entry(); }
   }
   timer = setTimeout(poll, 1000);
 }

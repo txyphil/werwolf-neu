@@ -36,7 +36,7 @@ function reset(r) {
   Object.assign(r, { phase: 'lobby', night: 0, lovers: [], seen: [], wolfVotes: {}, victim: null,
     poisoned: null, potions: { heal: true, poison: true }, witchStep: null, seerResult: null,
     votes: {}, tally: null, news: [], winner: null,
-    chat: [], guarded: null, oldHit: false, powerless: false, hunter: null, after: null });
+    chat: [], dchat: [], healed: null, burn: [], guarded: null, oldHit: false, powerless: false, hunter: null, after: null });
   r.players.forEach(p => { p.alive = true; p.role = null; });
 }
 
@@ -59,7 +59,7 @@ function start(r) {
 
 function beginNight(r) {
   r.night++;
-  Object.assign(r, { victim: null, poisoned: null, wolfVotes: {}, news: [], votes: {}, tally: null });
+  Object.assign(r, { victim: null, poisoned: null, wolfVotes: {}, news: [], votes: {}, tally: null, healed: null, burn: [] });
   enter(r, r.night === 1 ? 'amor' : 'beschuetzer');
 }
 
@@ -79,8 +79,7 @@ function enter(r, phase) {
   if (phase === 'seherin') idle = !has('Seherin') || r.powerless;
   if (phase === 'beschuetzer') { idle = !has('Beschützer') || r.powerless; if (idle) r.guarded = null; r.lastGuard = r.guarded; r.guarded = null; }
   if (phase === 'hexe') {
-    r.witchStep = r.potions.heal && r.victim ? 'heal' : r.potions.poison ? 'poison' : null;
-    idle = !has('Hexe') || !r.witchStep || r.powerless;
+    idle = !has('Hexe') || r.powerless || !((r.potions.heal && r.victim) || r.potions.poison);
   }
   // Damit niemand merkt, dass eine Rolle tot ist, geht es erst nach einer Pause weiter.
   if (idle) r.timer = setTimeout(() => next(r), PAUSE + rand(PAUSE / 2 + 1));
@@ -154,13 +153,15 @@ function endVote(r) {
   const max = Math.max(0, ...Object.values(count));
   const top = Object.keys(count).filter(id => count[id] === max);
   const name = id => byId(r, id).name;
-  r.tally = Object.keys(count).sort((a, b) => count[b] - count[a]).map(id => ({ name: name(id), n: count[id],
+  const before = alive(r);
+  r.tally = Object.keys(count).sort((a, b) => count[b] - count[a]).map(id => ({ id, name: name(id), n: count[id],
     voters: r.cfg.showVoters ? Object.keys(r.votes).filter(v => r.votes[v] === id).map(name) : null }));
   r.news = [];
   const goat = alive(r).find(p => p.role === 'Sündenbock');
   if (top.length === 1) kill(r, top[0], 'wurde vom Dorf rausgewählt', 'dorf');
   else if (top.length > 1 && goat && !r.powerless) kill(r, goat.id, 'stirbt als Sündenbock, weil es unentschieden war', 'dorf');
   else r.news.push('Kein eindeutiges Ergebnis. Niemand wird rausgewählt.');
+  r.burn = before.filter(p => !p.alive).map(p => p.id);
   finish(r, 'ergebnis');
 }
 
@@ -250,18 +251,20 @@ function act(r, me, b) {
     case 'seeDone': turn('seherin', 'Seherin'); if (!r.seerResult) fail('Wähle zuerst eine Person.'); return next(r);
     case 'heal':
       turn('hexe', 'Hexe');
-      if (r.witchStep !== 'heal') fail('Jetzt nicht möglich.');
-      if (b.yes) { r.victim = null; r.potions.heal = false; }
-      if (r.potions.poison) r.witchStep = 'poison'; else next(r);
-      return;
+      if (!r.potions.heal || !r.victim || (b.id && b.id !== r.victim)) fail('Den Heiltrank kannst du nur auf das Opfer anwenden.');
+      r.healed = r.victim; r.victim = null; r.potions.heal = false; return;
     case 'poison':
       turn('hexe', 'Hexe');
-      if (r.witchStep !== 'poison') fail('Jetzt nicht möglich.');
-      if (b.id) {
-        if (b.id === me.id) fail('Du kannst dich nicht selbst vergiften.');
-        r.poisoned = target(r, b.id).id; r.potions.poison = false;
-      }
-      return next(r);
+      if (!r.potions.poison) fail('Der Gifttrank ist verbraucht.');
+      if (b.id === me.id) fail('Du kannst dich nicht selbst vergiften.');
+      r.poisoned = target(r, b.id).id; r.potions.poison = false; return;
+    case 'witchDone': turn('hexe', 'Hexe'); return next(r);
+    case 'deadChat': {
+      if (me.alive || r.phase === 'lobby') fail('Nur Tote dürfen hier schreiben.');
+      const msg = String(b.text || '').trim().slice(0, 200);
+      if (msg) r.dchat = [...r.dchat, { name: me.name, text: msg, night: r.night }].slice(-80);
+      return;
+    }
     case 'vote': {
       turn('abstimmung');
       const t = target(r, b.id);
@@ -284,20 +287,27 @@ function view(r, me) {
     me: { id: me.id, name: me.name, role: me.role, alive: me.alive },
     partner: partner && { id: partner.id, name: partner.name },
     players: r.players.map(p => ({ id: p.id, name: p.name, alive: p.alive,
-      role: r.phase === 'ende' || (me.role === 'Werwolf' && p.role === 'Werwolf') ? p.role : null }))
+      role: r.phase === 'ende' || p === me || (!p.alive && r.cfg.showRole) || (me.role === 'Werwolf' && p.role === 'Werwolf') ? p.role : null }))
   };
+  const ghost = !me.alive && !['lobby', 'ende', 'jaeger'].includes(r.phase);
   if (r.phase === 'tag') v.secondsLeft = Math.max(0, Math.ceil((r.voteAt - Date.now()) / SEKUNDE));
-  if (r.phase === 'ergebnis' || r.phase === 'ende') v.tally = r.tally;
+  if (r.phase === 'ergebnis' || r.phase === 'ende') { v.tally = r.tally; v.burn = r.burn; }
   if (r.phase === 'jaeger') v.hunter = r.hunter;
   if (r.phase === 'beschuetzer' && me.role === 'Beschützer') v.lastGuard = r.lastGuard;
   v.powerless = r.powerless;
   if (r.phase === 'liebende') v.loveSeen = r.seen.includes(me.id);
-  if (r.phase === 'woelfe' && me.role === 'Werwolf' && me.alive)
+  if (r.phase === 'woelfe' && ((me.role === 'Werwolf' && me.alive) || ghost))
     v.wolfVotes = Object.entries(r.wolfVotes).map(([w, t]) => `${byId(r, w).name} → ${byId(r, t).name}`);
   if (r.phase === 'woelfe' && me.role === 'Werwolf' && me.alive) v.chat = r.chat;
+  if (ghost) { // Tote lesen mit und sehen, wen es in der Nacht erwischt
+    v.chat = r.chat;
+    if (NIGHT.includes(r.phase)) v.ghost = { victim: r.victim, poisoned: r.poisoned };
+  }
+  if (!me.alive && r.phase !== 'lobby') v.dead = r.dchat;
   if (r.phase === 'seherin' && me.role === 'Seherin') v.seerResult = r.seerResult;
   if (r.phase === 'hexe' && me.role === 'Hexe' && me.alive)
-    v.witch = { step: r.witchStep, victim: r.witchStep === 'heal' ? byId(r, r.victim).name : null };
+    v.witch = { victim: r.victim || r.healed, healed: !!r.healed, poisoned: r.poisoned,
+      canHeal: r.potions.heal && !!r.victim, canPoison: r.potions.poison };
   if (r.phase === 'abstimmung') { v.voted = r.votes[me.id] || null; v.voteCount = Object.keys(r.votes).length; }
   return v;
 }
@@ -331,6 +341,10 @@ function handle(url, b) {
 
 http.createServer((req, res) => {
   const send = (status, type, body) => { res.writeHead(status, { 'Content-Type': type, 'Cache-Control': 'no-store' }); res.end(body); };
+  if (req.method === 'GET' && /^\/karte-[a-z]+\.jpg$/.test(req.url)) { // eigene Kartenbilder, falls vorhanden
+    const file = path.join(__dirname, req.url.slice(1));
+    return fs.existsSync(file) ? send(200, 'image/jpeg', fs.readFileSync(file)) : send(404, 'text/plain', '');
+  }
   if (req.method === 'GET' && req.url === '/wald.jpg') { // eigenes Hintergrundfoto, falls vorhanden
     const photo = path.join(__dirname, 'wald.jpg');
     return fs.existsSync(photo) ? send(200, 'image/jpeg', fs.readFileSync(photo)) : send(404, 'text/plain', '');
