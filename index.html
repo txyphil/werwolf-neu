@@ -83,6 +83,7 @@
   .front h3{font:900 30px Georgia,serif;text-transform:uppercase;margin:4px 0 10px;color:#fff;text-shadow:0 3px 8px #000;overflow-wrap:anywhere}
   .front svg{width:100%;border-radius:10px;background:#1a1e45}
   .front p{font-size:16px}
+  .clock{font:700 46px system-ui;text-align:center;color:#ffe29a}
 </style>
 </head>
 <body data-mood="nacht">
@@ -159,6 +160,11 @@ function lobby() {
     btn('+', () => act('settings', { wolves: c.wolves + 1 }), '', !S.host || c.wolves >= c.maxWolves));
   return card('Raum ' + S.code, text('Teile diesen Code mit den anderen. Ab 4 Spielern geht es los.'),
     row, toggle('amor', '💘 Amor'), toggle('seherin', '🔮 Seherin'), toggle('hexe', '🧪 Hexe'),
+    el('h2', '⚙️ Regeln'),
+    btn(`⏱ Diskussion: ${c.discuss < 60 ? c.discuss + ' Sekunden' : c.discuss / 60 + ' Min.'}`,
+      () => act('settings', { discuss: { 30: 60, 60: 120, 120: 180, 180: 30 }[c.discuss] }), '', !S.host),
+    btn(`Wer wen gewählt hat: ${c.showVoters ? 'sichtbar' : 'geheim'}`, () => act('settings', { showVoters: !c.showVoters }), '', !S.host),
+    btn(`Rolle der Toten: ${c.showRole ? 'wird gezeigt' : 'bleibt geheim'}`, () => act('settings', { showRole: !c.showRole }), '', !S.host),
     text(villagers >= 0 ? `Dorfbewohner: ${villagers}` : 'Zu viele Rollen für so wenige Spieler.'),
     S.host ? btn('Runde starten', () => act('start'), 'main', n < 4 || villagers < 0) : text('Der Spielleiter stellt die Rollen ein.'));
 }
@@ -202,13 +208,23 @@ function actionCard() {
 
   if (S.phase === 'lobby') return lobby();
   if (S.phase === 'rollen') return roleCard(hostBtn('Die Nacht beginnen', 'night'));
-  if (S.phase === 'tag') return card('☀️ Alle wachen auf', ...news(), text('Redet miteinander: Wer ist ein Werwolf?'), hostBtn('Abstimmung starten', 'voteStart'));
-  if (S.phase === 'ergebnis') return card('Abstimmung beendet', ...news(), hostBtn('Nächste Nacht', 'night'));
-  if (S.phase === 'ende') return card('🏆 ' + S.winner, ...news(), S.host ? btn('Neue Runde', () => act('again'), 'main') : null);
+  const tally = () => (S.tally || []).map(t => el('div', `${t.name}: ${t.n} ${t.n === 1 ? 'Stimme' : 'Stimmen'}` +
+    (t.voters ? ` (von ${t.voters.join(', ')})` : '')));
+  if (S.phase === 'tag') {
+    const t = S.secondsLeft, clock = Math.floor(t / 60) + ':' + String(t % 60).padStart(2, '0');
+    return card('☀️ Das Dorf erwacht', ...news(), text('Diskutiert: Wer ist ein Werwolf?'),
+      el('div', '⏱ ' + clock, { className: 'clock' }), text('Danach könnt ihr abstimmen.'),
+      S.host ? btn('Diskussion beenden', () => act('voteStart')) : null);
+  }
+  if (S.phase === 'ergebnis') return card('Abstimmungsergebnis', ...tally(), ...news(), hostBtn('Nächste Nacht', 'night'));
+  if (S.phase === 'ende') return card('🏆 ' + S.winner, ...tally(), ...news(), S.host ? btn('Neue Runde', () => act('again'), 'main') : null);
   if (S.phase === 'abstimmung') {
-    const c = card('🗳️ Abstimmung', text(`${S.voteCount} von ${living.length} haben abgestimmt.`));
-    if (me.alive) c.append(chooser(others.filter(notPartner), 1, S.voted ? 'Stimme ändern' : 'Abstimmen', ids => act('vote', { id: ids[0] })));
-    if (S.voted) c.append(text('Deine Stimme: ' + S.players.find(p => p.id === S.voted).name));
+    const c = card('🗳️ Abstimmung', ...news(), text(`${S.voteCount} von ${living.length} haben abgestimmt.`));
+    if (me.alive) {
+      c.append(text('Tippe die Person an, die raus soll:'));
+      others.filter(notPartner).forEach(p => c.append(btn(p.name + (S.voted === p.id ? ' ✔' : ''),
+        () => act('vote', { id: p.id }), S.voted === p.id ? 'on' : '')));
+    }
     if (S.host) c.append(btn('Abstimmung jetzt beenden', () => act('voteEnd')));
     return c;
   }
