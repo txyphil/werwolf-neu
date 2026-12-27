@@ -8,7 +8,9 @@ const PORT = process.env.PORT || 3000;
 const PAUSE = Number(process.env.PAUSE_MS || 7000); // Scheinpause, wenn eine Rolle tot ist
 const rooms = new Map();
 const SEKUNDE = Number(process.env.SEKUNDE_MS || 1000);
-const NIGHT = ['amor', 'liebende', 'woelfe', 'seherin', 'hexe'];
+const NIGHT = ['amor', 'liebende', 'beschuetzer', 'woelfe', 'seherin', 'hexe'];
+const SPECIAL = { amor: 'Amor', seherin: 'Seherin', hexe: 'Hexe', beschuetzer: 'Beschützer', jaeger: 'Jäger',
+  alter: 'Alter Mann', suendenbock: 'Sündenbock', buergermeister: 'Bürgermeister' };
 
 const rand = n => crypto.randomInt(n);
 const alive = r => r.players.filter(p => p.alive);
@@ -28,7 +30,8 @@ function reset(r) {
   clearTimeout(r.timer);
   Object.assign(r, { phase: 'lobby', night: 0, lovers: [], seen: [], wolfVotes: {}, victim: null,
     poisoned: null, potions: { heal: true, poison: true }, witchStep: null, seerResult: null,
-    votes: {}, tally: null, news: [], winner: null });
+    votes: {}, tally: null, news: [], winner: null,
+    guarded: null, oldHit: false, powerless: false, hunter: null, after: null });
   r.players.forEach(p => { p.alive = true; p.role = null; });
 }
 
@@ -39,7 +42,7 @@ function start(r) {
   const n = r.players.length;
   if (n < 4) fail('Ihr braucht mindestens 4 Spieler.');
   const wolves = wolfCount(r);
-  const roles = [...Array(wolves).fill('Werwolf'), ...['Amor', 'Seherin', 'Hexe'].filter(x => r.cfg[x.toLowerCase()])];
+  const roles = [...Array(wolves).fill('Werwolf'), ...Object.keys(SPECIAL).filter(k => r.cfg[k]).map(k => SPECIAL[k])];
   if (wolves > maxWolves(n)) fail(`Bei ${n} Spielern sind höchstens ${maxWolves(n)} Werwölfe möglich.`);
   if (roles.length > n) fail('Zu viele Rollen für so wenige Spieler. Schalte eine Rolle aus.');
   reset(r);
@@ -52,14 +55,15 @@ function start(r) {
 function beginNight(r) {
   r.night++;
   Object.assign(r, { victim: null, poisoned: null, wolfVotes: {}, news: [], votes: {}, tally: null });
-  enter(r, r.night === 1 ? 'amor' : 'woelfe');
+  enter(r, r.night === 1 ? 'amor' : 'beschuetzer');
 }
 
 function enter(r, phase) {
   clearTimeout(r.timer);
   // Abgewählte Rollen werden ohne Pause übersprungen.
   const inGame = role => r.players.some(p => p.role === role);
-  if (phase === 'amor' && !inGame('Amor')) return enter(r, 'woelfe');
+  if (phase === 'amor' && !inGame('Amor')) return enter(r, 'beschuetzer');
+  if (phase === 'beschuetzer' && !inGame('Beschützer')) { r.guarded = null; return enter(r, 'woelfe'); }
   if (phase === 'seherin' && !inGame('Seherin')) return enter(r, 'hexe');
   if (phase === 'hexe' && !inGame('Hexe')) return morning(r);
   r.phase = phase;
@@ -67,28 +71,34 @@ function enter(r, phase) {
   const has = role => alive(r).some(p => p.role === role);
   let idle = false;
   if (phase === 'amor') idle = !has('Amor');
-  if (phase === 'seherin') idle = !has('Seherin');
+  if (phase === 'seherin') idle = !has('Seherin') || r.powerless;
+  if (phase === 'beschuetzer') { idle = !has('Beschützer') || r.powerless; if (idle) r.guarded = null; r.lastGuard = r.guarded; r.guarded = null; }
   if (phase === 'hexe') {
     r.witchStep = r.potions.heal && r.victim ? 'heal' : r.potions.poison ? 'poison' : null;
-    idle = !has('Hexe') || !r.witchStep;
+    idle = !has('Hexe') || !r.witchStep || r.powerless;
   }
   // Damit niemand merkt, dass eine Rolle tot ist, geht es erst nach einer Pause weiter.
   if (idle) r.timer = setTimeout(() => next(r), PAUSE + rand(PAUSE / 2 + 1));
 }
 
 function next(r) {
-  if (r.phase === 'amor' && !r.lovers.length) return enter(r, 'woelfe');
+  if (r.phase === 'amor' && !r.lovers.length) return enter(r, 'beschuetzer');
   const i = NIGHT.indexOf(r.phase);
   if (i < 0) return;
   if (i === NIGHT.length - 1) return morning(r);
   enter(r, NIGHT[i + 1]);
 }
 
-function kill(r, id, cause) {
+function kill(r, id, cause, how) {
   const p = byId(r, id);
   if (!p || !p.alive) return;
   p.alive = false;
   r.news.push(`${p.name} ${cause}.` + (r.cfg.showRole ? ` Die Rolle war: ${p.role}.` : ''));
+  if (p.role === 'Jäger' && !r.powerless) r.hunter = p.id;
+  if (p.role === 'Alter Mann' && ['dorf', 'hexe', 'jaeger'].includes(how)) {
+    r.powerless = true; r.hunter = null;
+    r.news.push('Der Alte Mann wurde getötet: Das Dorf verliert seine Sonderfähigkeiten.');
+  }
   if (r.lovers.includes(id)) kill(r, r.lovers.find(x => x !== id), 'stirbt aus Liebeskummer mit');
 }
 
@@ -102,17 +112,29 @@ function checkWin(r) {
   if (r.winner) { clearTimeout(r.timer); r.phase = 'ende'; }
 }
 
-function morning(r) {
-  clearTimeout(r.timer);
-  r.news = [];
-  if (r.victim) kill(r, r.victim, 'ist in dieser Nacht gestorben');
-  if (r.poisoned) kill(r, r.poisoned, 'ist in dieser Nacht gestorben');
-  if (!r.news.length) r.news.push('In dieser Nacht ist niemand gestorben.');
-  r.phase = 'tag';
+// Stirbt der Jäger, schießt er zuerst, danach geht es weiter.
+function finish(r, after) {
+  if (r.hunter && alive(r).length) { clearTimeout(r.timer); r.after = after; r.phase = 'jaeger'; return; }
+  r.hunter = null;
+  r.phase = after;
   checkWin(r);
   if (r.phase !== 'tag') return;
   r.voteAt = Date.now() + r.cfg.discuss * SEKUNDE;
   r.timer = setTimeout(() => openVote(r), r.cfg.discuss * SEKUNDE);
+}
+
+function morning(r) {
+  clearTimeout(r.timer);
+  r.news = [];
+  let victim = r.victim;
+  if (victim && victim === r.guarded) victim = null;
+  const old = victim && byId(r, victim).role === 'Alter Mann';
+  if (old && !r.oldHit) { r.oldHit = true; victim = null; }
+  // Gift zuerst, damit es beim Alten Mann nicht untergeht
+  if (r.poisoned) kill(r, r.poisoned, 'ist in dieser Nacht gestorben', 'hexe');
+  if (victim) kill(r, victim, 'ist in dieser Nacht gestorben', 'wolf');
+  if (!r.news.length) r.news.push('In dieser Nacht ist niemand gestorben.');
+  finish(r, 'tag');
 }
 
 function openVote(r) {
@@ -123,17 +145,18 @@ function openVote(r) {
 
 function endVote(r) {
   const count = {};
-  Object.values(r.votes).forEach(id => count[id] = (count[id] || 0) + 1);
+  Object.entries(r.votes).forEach(([v, id]) => count[id] = (count[id] || 0) + (byId(r, v).role === 'Bürgermeister' && !r.powerless ? 2 : 1));
   const max = Math.max(0, ...Object.values(count));
   const top = Object.keys(count).filter(id => count[id] === max);
   const name = id => byId(r, id).name;
   r.tally = Object.keys(count).sort((a, b) => count[b] - count[a]).map(id => ({ name: name(id), n: count[id],
     voters: r.cfg.showVoters ? Object.keys(r.votes).filter(v => r.votes[v] === id).map(name) : null }));
   r.news = [];
-  if (top.length === 1) kill(r, top[0], 'wurde vom Dorf rausgewählt');
+  const goat = alive(r).find(p => p.role === 'Sündenbock');
+  if (top.length === 1) kill(r, top[0], 'wurde vom Dorf rausgewählt', 'dorf');
+  else if (top.length > 1 && goat && !r.powerless) kill(r, goat.id, 'stirbt als Sündenbock, weil es unentschieden war', 'dorf');
   else r.news.push('Kein eindeutiges Ergebnis. Niemand wird rausgewählt.');
-  r.phase = 'ergebnis';
-  checkWin(r);
+  finish(r, 'ergebnis');
 }
 
 function target(r, id) {
@@ -154,13 +177,32 @@ function act(r, me, b) {
       host(); if (r.phase !== 'lobby') fail('Die Runde läuft schon.');
       if (Number.isInteger(b.wolves)) r.cfg.wolves = Math.min(Math.max(b.wolves, 1), maxWolves(r.players.length));
       if ([30, 60, 120, 180].includes(b.discuss)) r.cfg.discuss = b.discuss;
-      ['amor', 'seherin', 'hexe', 'showVoters', 'showRole'].forEach(k => { if (typeof b[k] === 'boolean') r.cfg[k] = b[k]; });
+      [...Object.keys(SPECIAL), 'showVoters', 'showRole'].forEach(k => { if (typeof b[k] === 'boolean') r.cfg[k] = b[k]; });
       return;
     }
+    case 'preset':
+      host(); if (r.phase !== 'lobby') fail('Die Runde läuft schon.');
+      r.cfg.wolves = 4; Object.keys(SPECIAL).forEach(k => r.cfg[k] = true); return;
     case 'night': host(); if (!['rollen', 'ergebnis'].includes(r.phase)) fail('Jetzt nicht möglich.'); return beginNight(r);
     case 'voteStart': host(); if (r.phase !== 'tag') fail('Jetzt nicht möglich.'); openVote(r); return;
     case 'voteEnd': host(); if (r.phase !== 'abstimmung') fail('Jetzt nicht möglich.'); return endVote(r);
-    case 'skip': host(); if (!NIGHT.includes(r.phase)) fail('Jetzt nicht möglich.'); return next(r);
+    case 'skip':
+      host();
+      if (r.phase === 'jaeger') { r.hunter = null; return finish(r, r.after); }
+      if (!NIGHT.includes(r.phase)) fail('Jetzt nicht möglich.'); return next(r);
+    case 'guard': {
+      turn('beschuetzer', 'Beschützer');
+      const t = target(r, b.id);
+      if (t.id === r.lastGuard) fail('Nicht zweimal hintereinander dieselbe Person.');
+      r.guarded = t.id; return next(r);
+    }
+    case 'shoot': {
+      if (r.phase !== 'jaeger' || r.hunter !== me.id) fail('Du bist gerade nicht dran.');
+      const t = target(r, b.id);
+      r.hunter = null;
+      kill(r, t.id, 'wurde vom Jäger mitgenommen', 'jaeger');
+      return finish(r, r.after);
+    }
     case 'again': host(); return reset(r);
     case 'amor': {
       turn('amor', 'Amor');
@@ -232,6 +274,9 @@ function view(r, me) {
   };
   if (r.phase === 'tag') v.secondsLeft = Math.max(0, Math.ceil((r.voteAt - Date.now()) / SEKUNDE));
   if (r.phase === 'ergebnis' || r.phase === 'ende') v.tally = r.tally;
+  if (r.phase === 'jaeger') v.hunter = r.hunter;
+  if (r.phase === 'beschuetzer' && me.role === 'Beschützer') v.lastGuard = r.lastGuard;
+  v.powerless = r.powerless;
   if (r.phase === 'liebende') v.loveSeen = r.seen.includes(me.id);
   if (r.phase === 'woelfe' && me.role === 'Werwolf' && me.alive)
     v.wolfVotes = Object.entries(r.wolfVotes).map(([w, t]) => `${byId(r, w).name} → ${byId(r, t).name}`);
@@ -247,7 +292,7 @@ function handle(url, b) {
     let code;
     do code = Array.from({ length: 5 }, () => 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[rand(32)]).join('');
     while (rooms.has(code));
-    const r = { code, players: [], cfg: { wolves: null, amor: true, seherin: true, hexe: true, discuss: 60, showVoters: false, showRole: true } };
+    const r = { code, players: [], cfg: { wolves: null, amor: true, seherin: true, hexe: true, beschuetzer: false, jaeger: false, alter: false, suendenbock: false, buergermeister: false, discuss: 60, showVoters: false, showRole: true } };
     reset(r);
     const p = newPlayer(r, b.name);
     rooms.set(code, r);
