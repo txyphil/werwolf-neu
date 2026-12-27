@@ -12,6 +12,11 @@ const NIGHT = ['amor', 'liebende', 'beschuetzer', 'woelfe', 'seherin', 'hexe'];
 const SPECIAL = { amor: 'Amor', seherin: 'Seherin', hexe: 'Hexe', beschuetzer: 'Beschützer', jaeger: 'Jäger',
   alter: 'Alter Mann', suendenbock: 'Sündenbock', buergermeister: 'Bürgermeister' };
 
+// Spielerzahl: [Werwölfe, Sonderrollen]; der Rest sind Dorfbewohner
+const BASE = ['amor', 'seherin', 'hexe', 'beschuetzer', 'jaeger'];
+const PRESETS = { 10: [2, BASE], 11: [3, BASE], 12: [3, [...BASE, 'alter']], 13: [3, [...BASE, 'alter', 'buergermeister']],
+  14: [4, [...BASE, 'alter', 'buergermeister']], 15: [4, Object.keys(SPECIAL)] };
+
 const rand = n => crypto.randomInt(n);
 const alive = r => r.players.filter(p => p.alive);
 const byId = (r, id) => r.players.find(p => p.id === id);
@@ -175,14 +180,17 @@ function act(r, me, b) {
     case 'start': host(); if (r.phase !== 'lobby') fail('Die Runde läuft schon.'); return start(r);
     case 'settings': {
       host(); if (r.phase !== 'lobby') fail('Die Runde läuft schon.');
-      if (Number.isInteger(b.wolves)) r.cfg.wolves = Math.min(Math.max(b.wolves, 1), maxWolves(r.players.length));
+      if (Number.isInteger(b.wolves)) r.cfg.wolves = Math.min(Math.max(b.wolves, 1), Math.max(maxWolves(r.players.length), 4));
       if ([30, 60, 120, 180].includes(b.discuss)) r.cfg.discuss = b.discuss;
       [...Object.keys(SPECIAL), 'showVoters', 'showRole'].forEach(k => { if (typeof b[k] === 'boolean') r.cfg[k] = b[k]; });
       return;
     }
-    case 'preset':
+    case 'preset': {
       host(); if (r.phase !== 'lobby') fail('Die Runde läuft schon.');
-      r.cfg.wolves = 4; Object.keys(SPECIAL).forEach(k => r.cfg[k] = true); return;
+      const P = PRESETS[b.size];
+      if (!P) fail('Diese Vorlage gibt es nicht.');
+      r.cfg.wolves = P[0]; Object.keys(SPECIAL).forEach(k => r.cfg[k] = P[1].includes(k)); return;
+    }
     case 'night': host(); if (!['rollen', 'ergebnis'].includes(r.phase)) fail('Jetzt nicht möglich.'); return beginNight(r);
     case 'voteStart': host(); if (r.phase !== 'tag') fail('Jetzt nicht möglich.'); openVote(r); return;
     case 'voteEnd': host(); if (r.phase !== 'abstimmung') fail('Jetzt nicht möglich.'); return endVote(r);
@@ -266,7 +274,7 @@ function view(r, me) {
   const v = {
     code: r.code, phase: r.phase, night: r.night, news: r.news, winner: r.winner,
     host: r.players[0] === me,
-    cfg: { ...r.cfg, wolves: wolfCount(r), maxWolves: maxWolves(r.players.length) },
+    cfg: { ...r.cfg, wolves: wolfCount(r), maxWolves: Math.max(maxWolves(r.players.length), 4) },
     me: { id: me.id, name: me.name, role: me.role, alive: me.alive },
     partner: partner && { id: partner.id, name: partner.name },
     players: r.players.map(p => ({ id: p.id, name: p.name, alive: p.alive,
