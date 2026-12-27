@@ -36,7 +36,7 @@ function reset(r) {
   Object.assign(r, { phase: 'lobby', night: 0, lovers: [], seen: [], wolfVotes: {}, victim: null,
     poisoned: null, potions: { heal: true, poison: true }, witchStep: null, seerResult: null,
     votes: {}, tally: null, news: [], winner: null,
-    guarded: null, oldHit: false, powerless: false, hunter: null, after: null });
+    chat: [], guarded: null, oldHit: false, powerless: false, hunter: null, after: null });
   r.players.forEach(p => { p.alive = true; p.role = null; });
 }
 
@@ -234,12 +234,18 @@ function act(r, me, b) {
       if (picks.every(x => x && x === picks[0])) { r.victim = picks[0]; next(r); }
       return;
     }
+    case 'chat': {
+      turn('woelfe', 'Werwolf');
+      const msg = String(b.text || '').trim().slice(0, 200);
+      if (msg) r.chat = [...r.chat, { name: me.name, text: msg, night: r.night }].slice(-60);
+      return;
+    }
     case 'see': {
       turn('seherin', 'Seherin');
       if (r.seerResult) fail('Du hast schon eine Karte angesehen.');
       const t = target(r, b.id);
       if (t === me) fail('Deine eigene Karte kennst du schon.');
-      r.seerResult = { name: t.name, role: t.role }; return;
+      r.seerResult = { id: t.id, name: t.name, role: t.role }; return;
     }
     case 'seeDone': turn('seherin', 'Seherin'); if (!r.seerResult) fail('Wähle zuerst eine Person.'); return next(r);
     case 'heal':
@@ -288,6 +294,7 @@ function view(r, me) {
   if (r.phase === 'liebende') v.loveSeen = r.seen.includes(me.id);
   if (r.phase === 'woelfe' && me.role === 'Werwolf' && me.alive)
     v.wolfVotes = Object.entries(r.wolfVotes).map(([w, t]) => `${byId(r, w).name} → ${byId(r, t).name}`);
+  if (r.phase === 'woelfe' && me.role === 'Werwolf' && me.alive) v.chat = r.chat;
   if (r.phase === 'seherin' && me.role === 'Seherin') v.seerResult = r.seerResult;
   if (r.phase === 'hexe' && me.role === 'Hexe' && me.alive)
     v.witch = { step: r.witchStep, victim: r.witchStep === 'heal' ? byId(r, r.victim).name : null };
