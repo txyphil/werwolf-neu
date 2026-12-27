@@ -1,0 +1,250 @@
+// Werwolf – Server ohne Zusatzpakete. Start: node server.js
+const http = require('http');
+const fs = require('fs');
+const path = require('path');
+const crypto = require('crypto');
+
+const PORT = process.env.PORT || 3000;
+const PAUSE = Number(process.env.PAUSE_MS || 7000); // Scheinpause, wenn eine Rolle tot ist
+const rooms = new Map();
+const NIGHT = ['amor', 'liebende', 'woelfe', 'seherin', 'hexe'];
+
+const rand = n => crypto.randomInt(n);
+const alive = r => r.players.filter(p => p.alive);
+const byId = (r, id) => r.players.find(p => p.id === id);
+const fail = msg => { throw new Error(msg); };
+
+function newPlayer(r, name) {
+  name = String(name || '').trim().slice(0, 20);
+  if (!name) fail('Bitte gib einen Namen ein.');
+  if (r.players.some(p => p.name.toLowerCase() === name.toLowerCase())) fail('Dieser Name ist schon vergeben.');
+  const p = { id: crypto.randomUUID().slice(0, 8), token: crypto.randomUUID(), name, alive: true, role: null };
+  r.players.push(p);
+  return p;
+}
+
+function reset(r) {
+  clearTimeout(r.timer);
+  Object.assign(r, { phase: 'lobby', night: 0, lovers: [], seen: [], wolfVotes: {}, victim: null,
+    poisoned: null, potions: { heal: true, poison: true }, witchStep: null, seerResult: null,
+    votes: {}, news: [], winner: null });
+  r.players.forEach(p => { p.alive = true; p.role = null; });
+}
+
+function start(r) {
+  const n = r.players.length;
+  if (n < 4) fail('Ihr braucht mindestens 4 Spieler.');
+  reset(r);
+  const wolves = n >= 12 ? 3 : n >= 7 ? 2 : 1;
+  const roles = [...Array(wolves).fill('Werwolf'), 'Amor', 'Seherin', 'Hexe'];
+  while (roles.length < n) roles.push('Dorfbewohner');
+  for (let i = roles.length - 1; i > 0; i--) { const j = rand(i + 1); [roles[i], roles[j]] = [roles[j], roles[i]]; }
+  r.players.forEach((p, i) => p.role = roles[i]);
+  r.phase = 'rollen';
+}
+
+function beginNight(r) {
+  r.night++;
+  Object.assign(r, { victim: null, poisoned: null, wolfVotes: {}, news: [], votes: {} });
+  enter(r, r.night === 1 ? 'amor' : 'woelfe');
+}
+
+function enter(r, phase) {
+  clearTimeout(r.timer);
+  r.phase = phase;
+  r.seerResult = null;
+  const has = role => alive(r).some(p => p.role === role);
+  let idle = false;
+  if (phase === 'amor') idle = !has('Amor');
+  if (phase === 'seherin') idle = !has('Seherin');
+  if (phase === 'hexe') {
+    r.witchStep = r.potions.heal && r.victim ? 'heal' : r.potions.poison ? 'poison' : null;
+    idle = !has('Hexe') || !r.witchStep;
+  }
+  // Damit niemand merkt, dass eine Rolle tot ist, geht es erst nach einer Pause weiter.
+  if (idle) r.timer = setTimeout(() => next(r), PAUSE + rand(PAUSE / 2 + 1));
+}
+
+function next(r) {
+  if (r.phase === 'amor' && !r.lovers.length) return enter(r, 'woelfe');
+  const i = NIGHT.indexOf(r.phase);
+  if (i < 0) return;
+  if (i === NIGHT.length - 1) return morning(r);
+  enter(r, NIGHT[i + 1]);
+}
+
+function kill(r, id, cause) {
+  const p = byId(r, id);
+  if (!p || !p.alive) return;
+  p.alive = false;
+  r.news.push(`${p.name} ${cause}. Die Rolle war: ${p.role}.`);
+  if (r.lovers.includes(id)) kill(r, r.lovers.find(x => x !== id), 'stirbt aus Liebeskummer mit');
+}
+
+function checkWin(r) {
+  const a = alive(r);
+  const wolves = a.filter(p => p.role === 'Werwolf').length;
+  if (!a.length) r.winner = 'Niemand hat überlebt.';
+  else if (a.length === 2 && r.lovers.length && a.every(p => r.lovers.includes(p.id))) r.winner = 'Das Liebespaar gewinnt!';
+  else if (!wolves) r.winner = 'Das Dorf gewinnt!';
+  else if (wolves >= a.length - wolves) r.winner = 'Die Werwölfe gewinnen!';
+  if (r.winner) { clearTimeout(r.timer); r.phase = 'ende'; }
+}
+
+function morning(r) {
+  clearTimeout(r.timer);
+  r.news = [];
+  if (r.victim) kill(r, r.victim, 'ist in dieser Nacht gestorben');
+  if (r.poisoned) kill(r, r.poisoned, 'ist in dieser Nacht gestorben');
+  if (!r.news.length) r.news.push('In dieser Nacht ist niemand gestorben.');
+  r.phase = 'tag';
+  checkWin(r);
+}
+
+function endVote(r) {
+  const count = {};
+  Object.values(r.votes).forEach(id => count[id] = (count[id] || 0) + 1);
+  const max = Math.max(0, ...Object.values(count));
+  const top = Object.keys(count).filter(id => count[id] === max);
+  r.news = [];
+  if (top.length === 1) kill(r, top[0], 'wurde vom Dorf rausgewählt');
+  else r.news.push('Kein eindeutiges Ergebnis. Niemand wird rausgewählt.');
+  r.phase = 'ergebnis';
+  checkWin(r);
+}
+
+function target(r, id) {
+  const t = byId(r, id);
+  if (!t || !t.alive) fail('Diese Person kann nicht gewählt werden.');
+  return t;
+}
+
+function act(r, me, b) {
+  const host = () => { if (r.players[0] !== me) fail('Das darf nur der Spielleiter.'); };
+  const turn = (phase, role) => {
+    if (r.phase !== phase || !me.alive || (role && me.role !== role)) fail('Du bist gerade nicht dran.');
+  };
+  const partner = r.lovers.includes(me.id) ? r.lovers.find(x => x !== me.id) : null;
+  switch (b.type) {
+    case 'start': host(); if (r.phase !== 'lobby') fail('Die Runde läuft schon.'); return start(r);
+    case 'night': host(); if (!['rollen', 'ergebnis'].includes(r.phase)) fail('Jetzt nicht möglich.'); return beginNight(r);
+    case 'voteStart': host(); if (r.phase !== 'tag') fail('Jetzt nicht möglich.'); r.votes = {}; r.phase = 'abstimmung'; return;
+    case 'voteEnd': host(); if (r.phase !== 'abstimmung') fail('Jetzt nicht möglich.'); return endVote(r);
+    case 'skip': host(); if (!NIGHT.includes(r.phase)) fail('Jetzt nicht möglich.'); return next(r);
+    case 'again': host(); return reset(r);
+    case 'amor': {
+      turn('amor', 'Amor');
+      const ids = [...new Set(b.ids || [])];
+      if (ids.length !== 2) fail('Wähle genau zwei Personen.');
+      ids.forEach(id => target(r, id));
+      r.lovers = ids; r.seen = []; return next(r);
+    }
+    case 'loveOk':
+      turn('liebende');
+      if (!partner) fail('Du bist gerade nicht dran.');
+      if (!r.seen.includes(me.id)) r.seen.push(me.id);
+      if (r.seen.length === 2) next(r);
+      return;
+    case 'wolf': {
+      turn('woelfe', 'Werwolf');
+      const t = target(r, b.id);
+      if (t.role === 'Werwolf' || t.id === partner) fail('Diese Person kannst du nicht wählen.');
+      r.wolfVotes[me.id] = t.id;
+      const picks = alive(r).filter(p => p.role === 'Werwolf').map(p => r.wolfVotes[p.id]);
+      if (picks.every(x => x && x === picks[0])) { r.victim = picks[0]; next(r); }
+      return;
+    }
+    case 'see': {
+      turn('seherin', 'Seherin');
+      if (r.seerResult) fail('Du hast schon eine Karte angesehen.');
+      const t = target(r, b.id);
+      if (t === me) fail('Deine eigene Karte kennst du schon.');
+      r.seerResult = { name: t.name, role: t.role }; return;
+    }
+    case 'seeDone': turn('seherin', 'Seherin'); if (!r.seerResult) fail('Wähle zuerst eine Person.'); return next(r);
+    case 'heal':
+      turn('hexe', 'Hexe');
+      if (r.witchStep !== 'heal') fail('Jetzt nicht möglich.');
+      if (b.yes) { r.victim = null; r.potions.heal = false; }
+      if (r.potions.poison) r.witchStep = 'poison'; else next(r);
+      return;
+    case 'poison':
+      turn('hexe', 'Hexe');
+      if (r.witchStep !== 'poison') fail('Jetzt nicht möglich.');
+      if (b.id) {
+        if (b.id === me.id) fail('Du kannst dich nicht selbst vergiften.');
+        r.poisoned = target(r, b.id).id; r.potions.poison = false;
+      }
+      return next(r);
+    case 'vote': {
+      turn('abstimmung');
+      const t = target(r, b.id);
+      if (t === me || t.id === partner) fail('Diese Person kannst du nicht wählen.');
+      r.votes[me.id] = t.id;
+      if (alive(r).every(p => r.votes[p.id])) endVote(r);
+      return;
+    }
+    default: fail('Unbekannte Aktion.');
+  }
+}
+
+// Jeder Spieler bekommt nur das, was er wissen darf.
+function view(r, me) {
+  const partner = r.lovers.includes(me.id) ? byId(r, r.lovers.find(x => x !== me.id)) : null;
+  const v = {
+    code: r.code, phase: r.phase, night: r.night, news: r.news, winner: r.winner,
+    host: r.players[0] === me,
+    me: { id: me.id, name: me.name, role: me.role, alive: me.alive },
+    partner: partner && { id: partner.id, name: partner.name },
+    players: r.players.map(p => ({ id: p.id, name: p.name, alive: p.alive,
+      role: r.phase === 'ende' || (me.role === 'Werwolf' && p.role === 'Werwolf') ? p.role : null }))
+  };
+  if (r.phase === 'liebende') v.loveSeen = r.seen.includes(me.id);
+  if (r.phase === 'woelfe' && me.role === 'Werwolf' && me.alive)
+    v.wolfVotes = Object.entries(r.wolfVotes).map(([w, t]) => `${byId(r, w).name} → ${byId(r, t).name}`);
+  if (r.phase === 'seherin' && me.role === 'Seherin') v.seerResult = r.seerResult;
+  if (r.phase === 'hexe' && me.role === 'Hexe' && me.alive)
+    v.witch = { step: r.witchStep, victim: r.witchStep === 'heal' ? byId(r, r.victim).name : null };
+  if (r.phase === 'abstimmung') { v.voted = r.votes[me.id] || null; v.voteCount = Object.keys(r.votes).length; }
+  return v;
+}
+
+function handle(url, b) {
+  if (url === '/api/create') {
+    let code;
+    do code = Array.from({ length: 5 }, () => 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[rand(32)]).join('');
+    while (rooms.has(code));
+    const r = { code, players: [] };
+    reset(r);
+    const p = newPlayer(r, b.name);
+    rooms.set(code, r);
+    r.used = Date.now();
+    return { code, token: p.token };
+  }
+  const r = rooms.get(String(b.code || '').trim().toUpperCase());
+  if (!r) fail('Diesen Raum gibt es nicht.');
+  r.used = Date.now();
+  if (url === '/api/join') {
+    if (r.phase !== 'lobby') fail('Die Runde läuft schon.');
+    if (r.players.length >= 18) fail('Der Raum ist voll.');
+    return { code: r.code, token: newPlayer(r, b.name).token };
+  }
+  const me = r.players.find(p => p.token === b.token);
+  if (!me) fail('Du bist nicht in diesem Raum.');
+  if (url === '/api/action') act(r, me, b);
+  else if (url !== '/api/state') fail('Unbekannte Adresse.');
+  return view(r, me);
+}
+
+http.createServer((req, res) => {
+  const send = (status, type, body) => { res.writeHead(status, { 'Content-Type': type, 'Cache-Control': 'no-store' }); res.end(body); };
+  if (req.method === 'GET') return send(200, 'text/html; charset=utf-8', fs.readFileSync(path.join(__dirname, 'index.html')));
+  let raw = '';
+  req.on('data', c => { raw += c; if (raw.length > 5000) req.destroy(); });
+  req.on('end', () => {
+    try { send(200, 'application/json', JSON.stringify(handle(req.url, JSON.parse(raw || '{}') || {}))); }
+    catch (e) { send(400, 'application/json', JSON.stringify({ error: e.message })); }
+  });
+}).listen(PORT, () => console.log('Werwolf läuft auf Port ' + PORT));
+
+setInterval(() => { for (const [c, r] of rooms) if (Date.now() - r.used > 6 * 3600e3) { clearTimeout(r.timer); rooms.delete(c); } }, 600e3).unref();

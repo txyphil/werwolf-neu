@@ -1,0 +1,172 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Werwolf</title>
+<style>
+  body{margin:0;background:#10121f;color:#eee9dc;font:17px/1.5 system-ui,sans-serif}
+  main{max-width:430px;margin:0 auto;padding:16px}
+  h1{text-align:center;letter-spacing:6px;margin:8px 0;color:#e8c66a}
+  .card{background:#1b1e31;border-radius:14px;padding:16px;margin:12px 0}
+  h2{margin:0 0 8px;font-size:21px}
+  button,input{font:inherit;width:100%;box-sizing:border-box;border-radius:10px;border:1px solid #454a6b;padding:12px;margin:5px 0}
+  input{background:#10121f;color:inherit}
+  button{background:#2b2f4a;color:inherit;cursor:pointer}
+  button.main{background:#e8c66a;color:#16130a;border:0;font-weight:700}
+  button.on{outline:3px solid #e8c66a}
+  button:disabled{opacity:.4;cursor:default}
+  .dead{opacity:.45;text-decoration:line-through}
+  #error{color:#ff9b8f;text-align:center;min-height:1.5em}
+  #popup{position:fixed;inset:0;background:#000c;display:flex;align-items:center;justify-content:center;padding:16px}
+  #popup[hidden]{display:none}
+  #popup .card{max-width:380px;width:100%;border:2px solid #e2708a}
+</style>
+</head>
+<body>
+<main><h1>WERWOLF</h1><div id="app"></div><p id="error"></p></main>
+<div id="popup" hidden></div>
+<script>
+const app = document.getElementById('app'), popup = document.getElementById('popup'), errorEl = document.getElementById('error');
+let session = JSON.parse(sessionStorage.getItem('werwolf') || 'null'); // pro Tab, so kann man mit mehreren Tabs testen
+let S = null, last = '', picked = [], poisonOpen = false, lastPhase = '';
+
+async function api(url, body) {
+  const res = await fetch(url, { method: 'POST', body: JSON.stringify({ ...session, ...body }) });
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.error);
+  return data;
+}
+async function run(fn) {
+  errorEl.textContent = '';
+  try { await fn(); } catch (e) { errorEl.textContent = e.message; }
+}
+const act = (type, extra) => run(async () => update(await api('/api/action', { type, ...extra })));
+
+function el(tag, text, props) {
+  const e = document.createElement(tag);
+  if (text) e.textContent = text;
+  return Object.assign(e, props);
+}
+function card(title, ...children) {
+  const c = el('div', '', { className: 'card' });
+  if (title) c.append(el('h2', title));
+  c.append(...children.filter(Boolean));
+  return c;
+}
+const btn = (text, fn, cls, disabled) => el('button', text, { onclick: fn, className: cls || '', disabled: !!disabled });
+const text = t => el('p', t);
+
+// Liste anklickbarer Personen; max = wie viele man markieren darf
+function chooser(list, max, label, done) {
+  const box = el('div');
+  list.forEach(p => box.append(btn(p.name, () => {
+    picked = picked.includes(p.id) ? picked.filter(x => x !== p.id) : [...picked, p.id].slice(-max);
+    render();
+  }, picked.includes(p.id) ? 'on' : '')));
+  box.append(btn(label, () => done(picked), 'main', picked.length !== max));
+  return box;
+}
+
+function entry() {
+  const name = el('input', '', { placeholder: 'Dein Spielername', maxLength: 20 });
+  const code = el('input', '', { placeholder: 'Einladungscode', maxLength: 5 });
+  const go = url => run(async () => {
+    session = null;
+    session = await api(url, { name: name.value, code: code.value });
+    sessionStorage.setItem('werwolf', JSON.stringify(session));
+    poll();
+  });
+  app.replaceChildren(card('', name, btn('Neuen Raum erstellen', () => go('/api/create'), 'main')),
+    card('Oder beitreten', code, btn('Mit Code beitreten', () => go('/api/join'))));
+}
+
+const TITLES = { amor: '💘 Amor erwacht', liebende: '💞 Die Verliebten erwachen', woelfe: '🐺 Die Werwölfe erwachen',
+  seherin: '🔮 Die Seherin erwacht', hexe: '🧪 Die Hexe erwacht' };
+
+function actionCard() {
+  const me = S.me, living = S.players.filter(p => p.alive), others = living.filter(p => p.id !== me.id);
+  const notPartner = p => !S.partner || p.id !== S.partner.id;
+  const news = () => S.news.map(text);
+  const hostBtn = (label, type) => S.host ? btn(label, () => act(type), 'main') : text('Warte auf den Spielleiter.');
+
+  if (S.phase === 'lobby') return card('Raum ' + S.code, text('Teile diesen Code mit den anderen. Ab 4 Spielern geht es los.'),
+    S.host ? btn('Runde starten', () => act('start'), 'main', S.players.length < 4) : text('Warte auf den Spielleiter.'));
+  if (S.phase === 'rollen') return card('Schau dir deine Rolle an', text('Zeig sie niemandem.'), hostBtn('Die Nacht beginnen', 'night'));
+  if (S.phase === 'tag') return card('☀️ Alle wachen auf', ...news(), text('Redet miteinander: Wer ist ein Werwolf?'), hostBtn('Abstimmung starten', 'voteStart'));
+  if (S.phase === 'ergebnis') return card('Abstimmung beendet', ...news(), hostBtn('Nächste Nacht', 'night'));
+  if (S.phase === 'ende') return card('🏆 ' + S.winner, ...news(), S.host ? btn('Neue Runde', () => act('again'), 'main') : null);
+  if (S.phase === 'abstimmung') {
+    const c = card('🗳️ Abstimmung', text(`${S.voteCount} von ${living.length} haben abgestimmt.`));
+    if (me.alive) c.append(chooser(others.filter(notPartner), 1, S.voted ? 'Stimme ändern' : 'Abstimmen', ids => act('vote', { id: ids[0] })));
+    if (S.voted) c.append(text('Deine Stimme: ' + S.players.find(p => p.id === S.voted).name));
+    if (S.host) c.append(btn('Abstimmung jetzt beenden', () => act('voteEnd')));
+    return c;
+  }
+
+  // Nacht: nur wer dran ist, sieht Knöpfe
+  const c = card(TITLES[S.phase], el('small', 'Nacht ' + S.night));
+  const mine = me.alive && me.role === { amor: 'Amor', woelfe: 'Werwolf', seherin: 'Seherin', hexe: 'Hexe' }[S.phase];
+  if (S.phase === 'amor' && mine) c.append(text('Wähle zwei Personen, die sich verlieben.'),
+    chooser(living, 2, 'Verlieben', ids => act('amor', { ids })));
+  else if (S.phase === 'woelfe' && mine) {
+    c.append(text('Wen wollt ihr töten? Alle Werwölfe müssen dieselbe Person wählen.'),
+      chooser(others.filter(p => p.role !== 'Werwolf' && notPartner(p)), 1, 'Opfer wählen', ids => act('wolf', { id: ids[0] })));
+    (S.wolfVotes || []).forEach(v => c.append(text(v)));
+  } else if (S.phase === 'seherin' && mine) {
+    if (S.seerResult) c.append(text(`${S.seerResult.name} ist: ${S.seerResult.role}`), btn('Augen schließen', () => act('seeDone'), 'main'));
+    else c.append(text('Wessen Karte willst du sehen?'), chooser(others, 1, 'Karte ansehen', ids => act('see', { id: ids[0] })));
+  } else if (S.phase === 'hexe' && mine && S.witch.step === 'heal') {
+    c.append(text(`Die Werwölfe haben ${S.witch.victim} gewählt. Willst du ${S.witch.victim} retten?`),
+      btn('Ja, retten', () => act('heal', { yes: true }), 'main'), btn('Nein, nicht retten', () => act('heal', { yes: false })));
+  } else if (S.phase === 'hexe' && mine && S.witch.step === 'poison') {
+    c.append(text('Willst du den Gifttrank benutzen?'));
+    if (poisonOpen) c.append(chooser(others, 1, 'Vergiften', ids => act('poison', { id: ids[0] })));
+    else c.append(btn('Ja', () => { poisonOpen = true; render(); }, 'main'));
+    c.append(btn('Nein', () => act('poison', {})));
+  } else c.append(text(me.alive ? 'Du schläfst. Augen zu!' : 'Du bist tot und schaust nicht hin.'));
+  if (S.host) c.append(btn('Schritt überspringen (falls jemand fehlt)', () => act('skip')));
+  return c;
+}
+
+function render() {
+  if (!S) return;
+  const me = S.me;
+  const list = card('Spieler', ...S.players.map(p =>
+    el('div', p.name + (p.id === me.id ? ' (du)' : '') + (p.role && p.id !== me.id ? ' – ' + p.role : ''), { className: p.alive ? '' : 'dead' })));
+  const mine = me.role && card('Deine Rolle: ' + me.role,
+    S.partner && text('💞 Verliebt in ' + S.partner.name), !me.alive && text('Du bist gestorben.'));
+  app.replaceChildren(...[actionCard(), mine, list].filter(Boolean));
+
+  popup.hidden = !(S.phase === 'liebende' && S.partner && !S.loveSeen);
+  if (!popup.hidden) popup.replaceChildren(card('💞 Du bist verliebt in ' + S.partner.name,
+    text('Stirbt einer von euch, durch die Werwölfe, das Gift oder die Abstimmung, stirbt der andere mit.'),
+    text('Ihr seid ein eigenes Team, egal welche Rollen ihr habt. Ihr gewinnt, wenn nur ihr zwei übrig seid.'),
+    text('Schaut euch jetzt an.'),
+    btn('Verstanden', () => act('loveOk'), 'main')));
+}
+
+function update(data) {
+  const json = JSON.stringify(data);
+  if (json === last) return;
+  last = json; S = data;
+  const phase = S.phase + S.night;
+  if (phase !== lastPhase) { lastPhase = phase; picked = []; poisonOpen = false; errorEl.textContent = ''; }
+  render();
+}
+
+let timer;
+async function poll() {
+  clearTimeout(timer);
+  if (!session) return entry();
+  try { update(await api('/api/state')); }
+  catch (e) {
+    errorEl.textContent = e.message;
+    if (/Raum/.test(e.message)) { session = null; S = null; last = ''; popup.hidden = true; sessionStorage.removeItem('werwolf'); return entry(); }
+  }
+  timer = setTimeout(poll, 1000);
+}
+poll();
+</script>
+</body>
+</html>
