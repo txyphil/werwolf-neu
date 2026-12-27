@@ -31,12 +31,17 @@ function reset(r) {
   r.players.forEach(p => { p.alive = true; p.role = null; });
 }
 
+const maxWolves = n => Math.max(1, Math.floor((n - 1) / 2));
+const wolfCount = r => r.cfg.wolves || (r.players.length >= 12 ? 3 : r.players.length >= 7 ? 2 : 1);
+
 function start(r) {
   const n = r.players.length;
   if (n < 4) fail('Ihr braucht mindestens 4 Spieler.');
+  const wolves = wolfCount(r);
+  const roles = [...Array(wolves).fill('Werwolf'), ...['Amor', 'Seherin', 'Hexe'].filter(x => r.cfg[x.toLowerCase()])];
+  if (wolves > maxWolves(n)) fail(`Bei ${n} Spielern sind höchstens ${maxWolves(n)} Werwölfe möglich.`);
+  if (roles.length > n) fail('Zu viele Rollen für so wenige Spieler. Schalte eine Rolle aus.');
   reset(r);
-  const wolves = n >= 12 ? 3 : n >= 7 ? 2 : 1;
-  const roles = [...Array(wolves).fill('Werwolf'), 'Amor', 'Seherin', 'Hexe'];
   while (roles.length < n) roles.push('Dorfbewohner');
   for (let i = roles.length - 1; i > 0; i--) { const j = rand(i + 1); [roles[i], roles[j]] = [roles[j], roles[i]]; }
   r.players.forEach((p, i) => p.role = roles[i]);
@@ -51,6 +56,11 @@ function beginNight(r) {
 
 function enter(r, phase) {
   clearTimeout(r.timer);
+  // Abgewählte Rollen werden ohne Pause übersprungen.
+  const inGame = role => r.players.some(p => p.role === role);
+  if (phase === 'amor' && !inGame('Amor')) return enter(r, 'woelfe');
+  if (phase === 'seherin' && !inGame('Seherin')) return enter(r, 'hexe');
+  if (phase === 'hexe' && !inGame('Hexe')) return morning(r);
   r.phase = phase;
   r.seerResult = null;
   const has = role => alive(r).some(p => p.role === role);
@@ -127,6 +137,12 @@ function act(r, me, b) {
   const partner = r.lovers.includes(me.id) ? r.lovers.find(x => x !== me.id) : null;
   switch (b.type) {
     case 'start': host(); if (r.phase !== 'lobby') fail('Die Runde läuft schon.'); return start(r);
+    case 'settings': {
+      host(); if (r.phase !== 'lobby') fail('Die Runde läuft schon.');
+      if (Number.isInteger(b.wolves)) r.cfg.wolves = Math.min(Math.max(b.wolves, 1), maxWolves(r.players.length));
+      ['amor', 'seherin', 'hexe'].forEach(k => { if (typeof b[k] === 'boolean') r.cfg[k] = b[k]; });
+      return;
+    }
     case 'night': host(); if (!['rollen', 'ergebnis'].includes(r.phase)) fail('Jetzt nicht möglich.'); return beginNight(r);
     case 'voteStart': host(); if (r.phase !== 'tag') fail('Jetzt nicht möglich.'); r.votes = {}; r.phase = 'abstimmung'; return;
     case 'voteEnd': host(); if (r.phase !== 'abstimmung') fail('Jetzt nicht möglich.'); return endVote(r);
@@ -194,6 +210,7 @@ function view(r, me) {
   const v = {
     code: r.code, phase: r.phase, night: r.night, news: r.news, winner: r.winner,
     host: r.players[0] === me,
+    cfg: { ...r.cfg, wolves: wolfCount(r), maxWolves: maxWolves(r.players.length) },
     me: { id: me.id, name: me.name, role: me.role, alive: me.alive },
     partner: partner && { id: partner.id, name: partner.name },
     players: r.players.map(p => ({ id: p.id, name: p.name, alive: p.alive,
@@ -214,7 +231,7 @@ function handle(url, b) {
     let code;
     do code = Array.from({ length: 5 }, () => 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[rand(32)]).join('');
     while (rooms.has(code));
-    const r = { code, players: [] };
+    const r = { code, players: [], cfg: { wolves: null, amor: true, seherin: true, hexe: true } };
     reset(r);
     const p = newPlayer(r, b.name);
     rooms.set(code, r);
@@ -238,6 +255,10 @@ function handle(url, b) {
 
 http.createServer((req, res) => {
   const send = (status, type, body) => { res.writeHead(status, { 'Content-Type': type, 'Cache-Control': 'no-store' }); res.end(body); };
+  if (req.method === 'GET' && req.url === '/wald.jpg') { // eigenes Hintergrundfoto, falls vorhanden
+    const photo = path.join(__dirname, 'wald.jpg');
+    return fs.existsSync(photo) ? send(200, 'image/jpeg', fs.readFileSync(photo)) : send(404, 'text/plain', '');
+  }
   if (req.method === 'GET') return send(200, 'text/html; charset=utf-8', fs.readFileSync(path.join(__dirname, 'index.html')));
   let raw = '';
   req.on('data', c => { raw += c; if (raw.length > 5000) req.destroy(); });

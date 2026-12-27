@@ -62,6 +62,27 @@
   @keyframes glow{50%{text-shadow:0 0 36px var(--glow)}}
   @keyframes beat{15%{transform:scale(1.03)}30%{transform:scale(1)}}
   @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}.eyes{display:none}}
+  .forest{height:46vh}
+  .moon{background:radial-gradient(circle at 62% 30%,#cfc59a 0 7%,transparent 9%),radial-gradient(circle at 35% 60%,#d3c99f 0 11%,transparent 14%),radial-gradient(circle at 68% 70%,#cbc196 0 6%,transparent 8%),radial-gradient(circle at 38% 30%,#fffdf0,#e6d9a6 75%,#bfb48a)}
+  .cloud{top:20px;left:0;width:340px;height:90px;border-radius:50%;background:#aab0d845;filter:blur(22px);animation:drift 55s linear infinite}
+  .cloud.two{top:150px;width:260px;opacity:.6;animation-duration:80s;animation-delay:-40s}
+  @keyframes drift{from{transform:translateX(-360px)}to{transform:translateX(100vw)}}
+  .stepper{display:flex;align-items:center;gap:10px;text-align:center}
+  .stepper b{flex:1}
+  .stepper button{width:56px}
+  body.photo #scene{background:url(wald.jpg) center/cover}
+  body.photo #scene::after{content:'';position:absolute;inset:0;background:linear-gradient(var(--a),var(--b));opacity:.55;mix-blend-mode:multiply}
+  body.photo .forest,body.photo .moon,body.photo .star,body.photo .cloud,body.photo .eyes{display:none}
+  body.photo #scene>.fog,body.photo #scene>.fly{z-index:1}
+  .flip{perspective:1000px;margin:10px auto;max-width:300px;height:430px}
+  .inner{position:relative;width:100%;height:100%;transform-style:preserve-3d;transition:transform .9s}
+  .flip.open .inner{transform:rotateY(180deg)}
+  .face{position:absolute;inset:0;box-sizing:border-box;border-radius:18px;border:3px solid #e8c66a;backface-visibility:hidden;-webkit-backface-visibility:hidden;overflow:hidden}
+  .back{display:flex;align-items:center;justify-content:center;background:repeating-linear-gradient(45deg,#1b1440 0 14px,#241a52 14px 28px);color:#e8c66a;font-size:100px}
+  .front{transform:rotateY(180deg);background:linear-gradient(#0d0f22,var(--c));padding:16px;text-align:center}
+  .front h3{font:900 30px Georgia,serif;text-transform:uppercase;margin:4px 0 10px;color:#fff;text-shadow:0 3px 8px #000;overflow-wrap:anywhere}
+  .front svg{width:100%;border-radius:10px;background:#1a1e45}
+  .front p{font-size:16px}
 </style>
 </head>
 <body data-mood="nacht">
@@ -71,7 +92,7 @@
 <script>
 const app = document.getElementById('app'), popup = document.getElementById('popup'), errorEl = document.getElementById('error');
 let session = JSON.parse(sessionStorage.getItem('werwolf') || 'null'); // pro Tab, so kann man mit mehreren Tabs testen
-let S = null, last = '', picked = [], poisonOpen = false, lastPhase = '';
+let S = null, last = '', picked = [], poisonOpen = false, lastPhase = '', flipped = false;
 
 async function api(url, body) {
   const res = await fetch(url, { method: 'POST', body: JSON.stringify({ ...session, ...body }) });
@@ -126,15 +147,61 @@ function entry() {
 const TITLES = { amor: '💘 Amor erwacht', liebende: '💞 Die Verliebten erwachen', woelfe: '🐺 Die Werwölfe erwachen',
   seherin: '🔮 Die Seherin erwacht', hexe: '🧪 Die Hexe erwacht' };
 
+function lobby() {
+  const c = S.cfg, n = S.players.length;
+  const special = ['amor', 'seherin', 'hexe'].filter(k => c[k]).length;
+  const villagers = n - c.wolves - special;
+  const toggle = (key, label) => btn(`${label}: ${c[key] ? 'dabei ✔' : 'nicht dabei'}`,
+    () => act('settings', { [key]: !c[key] }), c[key] ? 'on' : '', !S.host);
+  const row = el('div', '', { className: 'stepper' });
+  row.append(btn('−', () => act('settings', { wolves: c.wolves - 1 }), '', !S.host || c.wolves <= 1),
+    el('b', `🐺 Werwölfe: ${c.wolves}`),
+    btn('+', () => act('settings', { wolves: c.wolves + 1 }), '', !S.host || c.wolves >= c.maxWolves));
+  return card('Raum ' + S.code, text('Teile diesen Code mit den anderen. Ab 4 Spielern geht es los.'),
+    row, toggle('amor', '💘 Amor'), toggle('seherin', '🔮 Seherin'), toggle('hexe', '🧪 Hexe'),
+    text(villagers >= 0 ? `Dorfbewohner: ${villagers}` : 'Zu viele Rollen für so wenige Spieler.'),
+    S.host ? btn('Runde starten', () => act('start'), 'main', n < 4 || villagers < 0) : text('Der Spielleiter stellt die Rollen ein.'));
+}
+
+// Kartenbilder, selbst gezeichnet (Feld 200 x 120)
+const moonArt = '<circle cx="150" cy="34" r="26" fill="#f4ecc2"/><circle cx="141" cy="27" r="5" fill="#d8cd98"/><circle cx="158" cy="44" r="7" fill="#d8cd98"/>';
+const ground = '<path fill="#05060d" d="M0 120V96Q50 78 100 94T200 90V120Z"/>';
+const wolf = '<path fill="#0b0b14" stroke="#8d8fb8" stroke-width=".8" d="M60 104Q38 108 30 90Q44 98 58 94Q62 72 80 60Q92 50 94 38L89 18L103 31L112 26L133 6L138 11L125 28L127 33L118 36Q115 45 113 54Q118 70 108 84L110 100L119 104H100L97 82Q94 92 85 94Q93 98 92 104Z"/><circle cx="108" cy="33" r="1.8" fill="#ffcf33"/>';
+const ROLES = {
+  Werwolf: { color: '#7a1022', art: moonArt + ground + wolf,
+    info: 'Nachts wachst du mit den anderen Werwölfen auf und ihr wählt ein Opfer. Tagsüber tust du so, als wärst du harmlos.' },
+  Hexe: { color: '#1f5a3a', art: moonArt + ground + '<path fill="#0b0b14" stroke="#7fdc9a" d="M70 66H130Q138 104 100 106Q62 104 70 66Z"/><ellipse cx="100" cy="66" rx="34" ry="7" fill="#6dff9c"/><g fill="#6dff9c" opacity=".8"><circle cx="90" cy="50" r="6"/><circle cx="108" cy="38" r="4"/><circle cx="97" cy="24" r="3"/></g>',
+    info: 'Du hast einen Heiltrank und einen Gifttrank, jeden nur einmal. Nachts erfährst du das Opfer und kannst es retten oder jemanden vergiften.' },
+  Seherin: { color: '#2b2a7a', art: ground + '<circle cx="100" cy="54" r="36" fill="#8d8bff" opacity=".35"/><circle cx="100" cy="54" r="28" fill="#b9b6ff"/><path fill="#1b1a44" d="M80 54Q100 36 120 54Q100 72 80 54Z"/><circle cx="100" cy="54" r="7" fill="#ffe29a"/><path fill="#0b0b14" d="M74 94L84 80H116L126 94Z"/>',
+    info: 'Jede Nacht darfst du dir die Karte einer lebenden Person ansehen. Nutze dein Wissen, aber verrate dich nicht zu früh.' },
+  Amor: { color: '#8c2766', art: moonArt + ground + '<path fill="#ff5d8f" d="M100 98C50 66 66 26 100 50C134 26 150 66 100 98Z"/><path stroke="#ffe29a" stroke-width="4" d="M42 86L156 30"/><path fill="#ffe29a" d="M166 25L146 27L155 43Z"/>',
+    info: 'In der ersten Nacht machst du zwei Personen zu einem Liebespaar. Stirbt eine, stirbt die andere mit.' },
+  Dorfbewohner: { color: '#7a5020', art: moonArt + ground + '<path fill="#0b0b14" d="M52 100V66L84 42L116 66V100ZM120 100V74L142 58L164 74V100Z"/><path fill="#ffc56b" d="M66 72h13v13H66zM90 72h13v13H90zM136 78h11v11h-11z"/>',
+    info: 'Du hast keine besondere Fähigkeit. Beobachte genau, diskutiere mit und stimme die Werwölfe raus.' },
+};
+
+function roleCard(footer) {
+  const R = ROLES[S.me.role];
+  const flip = el('div', '', { className: 'flip' + (flipped ? ' open' : '') });
+  flip.innerHTML = `<div class="inner"><div class="face back"><span>☾</span></div>
+    <div class="face front" style="--c:${R.color}"><h3></h3><svg viewBox="0 0 200 120">${R.art}</svg><p></p></div></div>`;
+  flip.querySelector('h3').textContent = S.me.role;
+  flip.querySelector('.front p').textContent = R.info;
+  const toggle = btn(flipped ? 'Karte verdecken' : 'Karte aufdecken', () => {
+    flipped = !flipped; flip.classList.toggle('open', flipped);
+    toggle.textContent = flipped ? 'Karte verdecken' : 'Karte aufdecken';
+  }, 'main');
+  return card('Deine Karte', flip, toggle, footer);
+}
+
 function actionCard() {
   const me = S.me, living = S.players.filter(p => p.alive), others = living.filter(p => p.id !== me.id);
   const notPartner = p => !S.partner || p.id !== S.partner.id;
   const news = () => S.news.map(text);
   const hostBtn = (label, type) => S.host ? btn(label, () => act(type), 'main') : text('Warte auf den Spielleiter.');
 
-  if (S.phase === 'lobby') return card('Raum ' + S.code, text('Teile diesen Code mit den anderen. Ab 4 Spielern geht es los.'),
-    S.host ? btn('Runde starten', () => act('start'), 'main', S.players.length < 4) : text('Warte auf den Spielleiter.'));
-  if (S.phase === 'rollen') return card('Schau dir deine Rolle an', text('Zeig sie niemandem.'), hostBtn('Die Nacht beginnen', 'night'));
+  if (S.phase === 'lobby') return lobby();
+  if (S.phase === 'rollen') return roleCard(hostBtn('Die Nacht beginnen', 'night'));
   if (S.phase === 'tag') return card('☀️ Alle wachen auf', ...news(), text('Redet miteinander: Wer ist ein Werwolf?'), hostBtn('Abstimmung starten', 'voteStart'));
   if (S.phase === 'ergebnis') return card('Abstimmung beendet', ...news(), hostBtn('Nächste Nacht', 'night'));
   if (S.phase === 'ende') return card('🏆 ' + S.winner, ...news(), S.host ? btn('Neue Runde', () => act('again'), 'main') : null);
@@ -176,7 +243,7 @@ function render() {
   const me = S.me;
   const list = card('Spieler', ...S.players.map(p =>
     el('div', p.name + (p.id === me.id ? ' (du)' : '') + (p.role && p.id !== me.id ? ' – ' + p.role : ''), { className: p.alive ? '' : 'dead' })));
-  const mine = me.role && card('Deine Rolle: ' + me.role,
+  const mine = me.role && S.phase !== 'rollen' && card('Deine Rolle: ' + me.role,
     S.partner && text('💞 Verliebt in ' + S.partner.name), !me.alive && text('Du bist gestorben.'));
   app.replaceChildren(...[actionCard(), mine, list].filter(Boolean));
 
@@ -193,7 +260,7 @@ function update(data) {
   if (json === last) return;
   last = json; S = data;
   const phase = S.phase + S.night;
-  if (phase !== lastPhase) { lastPhase = phase; picked = []; poisonOpen = false; errorEl.textContent = '';
+  if (phase !== lastPhase) { lastPhase = phase; flipped = false; picked = []; poisonOpen = false; errorEl.textContent = '';
     document.body.dataset.mood = { tag: 'tag', abstimmung: 'vote', ergebnis: 'vote', liebende: 'love', amor: 'love', ende: 'tag' }[S.phase] || 'nacht';
     app.classList.add('new'); setTimeout(() => app.classList.remove('new'), 1100); }
   render();
@@ -206,14 +273,33 @@ function scene() {
   const add = (cls, style) => box.append(Object.assign(document.createElement('div'), { className: cls, style }));
   for (let i = 0; i < 70; i++) add('star', `left:${r()*100}%;top:${r()*65}%;animation-delay:${r()*3}s`);
   add('moon', '');
-  let trees = '';
-  for (let x = -20; x < 1020; x += 38) { const h = 90 + r()*150; trees += `M${x} 300L${x+30} ${300-h}L${x+60} 300Z`; }
-  box.insertAdjacentHTML('beforeend', `<svg class="forest" viewBox="0 0 1000 300" preserveAspectRatio="none"><path fill="#05060f" d="${trees}M0 270H1000V300H0Z"/></svg>`);
+  // Berge und drei Reihen Tannen, hinten blasser als vorne
+  const pine = (x, base, h) => {
+    let left = [], right = [];
+    for (let i = 1; i <= 7; i++) {
+      const y = base - h + h * i / 7, w = h * .035 * i * (.8 + r() * .4);
+      left.push(`L${x - w} ${y}L${x - w * .4} ${y - h * .04}`);
+      right.unshift(`L${x + w * .4} ${y - h * .04}L${x + w} ${y}`);
+    }
+    return `M${x} ${base - h}${left.join('')}L${x} ${base}${right.join('')}Z`;
+  };
+  const layer = (base, min, gap, color, opacity) => {
+    let d = '';
+    for (let x = 0; x < 1020; x += gap * (.6 + r() * .8)) d += pine(x, base, min + r() * min * .8);
+    return `<path fill="${color}" opacity="${opacity}" d="${d}M0 ${base - 8}H1000V400H0Z"/>`;
+  };
+  box.insertAdjacentHTML('beforeend', `<svg class="forest" viewBox="0 0 1000 400" preserveAspectRatio="xMidYMax slice">
+    <path fill="#1a1c3a" opacity=".75" d="M0 260L140 150L230 215L370 100L480 205L560 160L690 250L820 130L920 210L1000 170V400H0Z"/>
+    ${layer(315, 60, 22, '#171a33', .9)}${layer(355, 85, 34, '#0d1024', 1)}${layer(400, 120, 52, '#04050c', 1)}</svg>`);
+  add('cloud', ''); add('cloud two', '');
   add('eyes', 'left:12%'); add('eyes', 'right:15%;bottom:14vh;animation-delay:3.5s');
   add('fog', ''); add('fog two', '');
   for (let i = 0; i < 12; i++) add('fly', `left:${r()*100}%;top:${45+r()*50}%;animation-delay:-${r()*12}s`);
 }
 scene();
+const photo = new Image();
+photo.onload = () => document.body.classList.add('photo');
+photo.src = 'wald.jpg';
 
 let timer;
 async function poll() {
