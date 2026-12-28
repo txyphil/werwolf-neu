@@ -354,39 +354,45 @@ function lobby() {
 
 // Texte für den Erzähler
 const INTROS = [
-  ['Die erste Frostnacht', 'Setzt euch nah ans Feuer. In Düsterwald hat niemand je die Tür abgeschlossen, bis zum ersten Frost. Da fand der Müller Spuren im Reif, so groß wie seine Hand. Sie führten nicht aus dem Wald ins Dorf. Sie führten von Haus zu Haus. Was immer hier jagt, es wohnt unter uns. Vielleicht sitzt es gerade neben euch.'],
-  ['Die Glocke ohne Glöckner', 'Um Mitternacht schlug die Kirchenglocke. Dreizehnmal. Doch der Turm war verschlossen, und der Glöckner lag in seinem Bett. Die Alten sagen: Wenn die Glocke von selbst läutet, ist der Fluch erwacht. Einige von euch werden bei Vollmond zu etwas anderem. Und sie haben Hunger.'],
-  ['Der Fremde mit dem Koffer', 'Vor einem Monat kam ein Wanderer ins Dorf. Er trug einen Koffer, den er niemals öffnete, und bezahlte mit alten Silbermünzen. Am Morgen war er fort. Der Koffer stand offen und war leer. Seit dieser Nacht heulen die Wölfe näher als je zuvor, und einige Nachbarn schlafen auffallend lange.'],
-  ['Das Fest im Nebel', 'Es sollte das schönste Erntefest seit Jahren werden. Musik, Met und Tanz bis spät in die Nacht. Dann kam der Nebel. Als er sich lichtete, fehlte der Schäfer, und auf dem Tisch lag nur noch sein Hut. Niemand hat das Dorf verlassen. Also ist der Täter noch hier.'],
-  ['Das Tagebuch der Großmutter', 'Auf dem Dachboden fand sich ein Buch mit brüchigen Seiten. Die letzte Zeile lautet: Traut am Tage niemandem, der zu freundlich lächelt, und öffnet in der Nacht niemandem, der eure Stimme kennt. Darunter sind Kratzer im Holz. Frische Kratzer. Die Jagd beginnt von Neuem.'],
+  ['Die erste Frostnacht', 'Rückt nah ans Feuer, ihr Lieben, und hört zu. Es war einmal ein Dorf namens Düsterwald, so friedlich, dass dort niemand je seine Tür verschloss. So blieb es, bis der erste Frost kam. In jener Nacht fand der Müller Spuren, die silbern im Reif glitzerten, jede so groß wie seine Hand. Doch sie führten nicht etwa aus dem Wald ins Dorf hinein. Sie führten von Haus zu Haus. Was immer hier auf die Jagd geht, wohnt mitten unter euch. Vielleicht sitzt es gerade jetzt an eurer Seite.'],
+  ['Die Glocke ohne Glöckner', 'Es war einmal eine Nacht, so still, dass man den Schnee fallen hörte. Da begann um Mitternacht die Kirchenglocke zu läuten. Dreizehnmal schlug sie, dunkel und schwer. Doch der Turm war fest verschlossen, und der Glöckner lag schlummernd in seinem Bett. Die Alten aber wissen es seit jeher: Läutet die Glocke von selbst, so ist der Fluch erwacht. Dann verwandeln sich einige unter euch, sobald der volle Mond am Himmel steht. Und sie haben Hunger.'],
+  ['Der Fremde mit dem Koffer', 'Vor einem Mond, als die Blätter leise von den Bäumen sanken, klopfte ein Wanderer an die Tore von Düsterwald. Er trug einen Koffer bei sich, den er niemals öffnete, und bezahlte Brot und Bett mit alten Silbermünzen. Eines Morgens war er verschwunden. Der Koffer aber stand weit offen, und er war leer. Seit jener Nacht heulen die Wölfe näher als je zuvor, und manche Nachbarn schlafen auffallend lange in den Tag hinein.'],
+  ['Das Fest im Nebel', 'Es sollte das herrlichste Erntefest seit vielen Jahren werden. Die Fiedeln sangen, der Met floss golden in die Becher, und man tanzte bis tief in die Nacht. Da kroch der Nebel aus dem Wald, weich und weiß, und verschluckte Lichter und Lachen. Als er sich wieder lichtete, fehlte der Schäfer, und auf dem Tisch lag nur noch sein Hut. Niemand hat das Dorf verlassen. Also ist der Täter noch immer hier.'],
+  ['Das Tagebuch der Großmutter', 'Hoch oben auf dem Dachboden, unter Staub und Spinnweben, schlummerte ein Buch mit brüchigen Seiten. Die Großmutter hatte es mit zittriger Hand geschrieben, und seine letzte Zeile lautet: „Traut am Tage niemandem, der gar zu freundlich lächelt, und öffnet in der Nacht niemandem, der eure Stimme kennt.“ Darunter ziehen sich Kratzer durch das Holz. Frische Kratzer. Die Jagd beginnt von Neuem.'],
 ];
 const ENDINGS = {
   wolf: [
-    ['Stille im Dorf', 'Der Morgen kommt, aber kein Hahn kräht. Die Türen stehen offen, die Kerzen sind heruntergebrannt. Auf dem Marktplatz sitzt das Rudel und wischt sich die Mäuler. Ihr habt geredet, gestritten und gezweifelt. Sie haben nur gewartet. Düsterwald gehört jetzt den Wölfen.'],
-    ['Das letzte Heulen', 'Einer nach dem anderen verstummte, und immer zeigte jemand auf den Falschen. Die besten Lügner saßen mitten unter euch, trösteten euch und weinten sogar mit. In dieser Nacht heulen sie vom Kirchturm, und niemand ist mehr da, der sie vertreiben könnte.'],
-    ['Die neuen Herren', 'Wer in hundert Jahren durch diesen Wald geht, findet ein Dorf mit leeren Fenstern. Nur abends brennt noch Licht im Wirtshaus. Dort sitzt ein kleines, sehr freundliches Rudel und lädt Wanderer zum Bleiben ein. Die Werwölfe haben gewonnen.'],
+    ['Stille im Dorf', 'Der Morgen stieg blass über die Dächer, doch kein Hahn wagte zu krähen. Die Türen standen offen, und die Kerzen waren bis auf den letzten Tropfen heruntergebrannt. Mitten auf dem Marktplatz aber saß das Rudel und wischte sich zufrieden die Mäuler. Ihr habt geredet, gestritten und gezweifelt. Sie aber haben nur gewartet. Und so gehört Düsterwald von nun an den Wölfen.'],
+    ['Das letzte Heulen', 'Eine Stimme nach der anderen verstummte, und jedes Mal wies ein Finger auf den Falschen. Denn die besten Lügner saßen mitten unter euch. Sie trösteten euch mit sanften Worten und weinten sogar bittere Tränen mit euch. In dieser Nacht nun heulen sie hoch vom Kirchturm dem Mond entgegen, und niemand ist mehr da, der sie vertreiben könnte.'],
+    ['Die neuen Herren', 'Wer in hundert Jahren durch diesen Wald wandert, der findet ein Dorf mit leeren Fenstern, von Efeu umsponnen. Nur abends schimmert noch ein warmes Licht im Wirtshaus. Dort sitzt ein kleines, überaus freundliches Rudel, rückt dem Wanderer einen Stuhl zurecht und bittet ihn, doch über Nacht zu bleiben. Denn die Werwölfe haben gewonnen.'],
+    ['Der silberne Schlüssel', 'Es war einmal ein Dorf, das hütete sein Vertrauen wie einen silbernen Schlüssel. Doch wer klopft, mit vertrauter Stimme spricht und freundlich lächelt, dem wird eben aufgetan. So schlichen die Wölfe nicht durch die Mauern, sie gingen durch die Türen. Als der letzte Riegel fiel, lachte der Mond rund und bleich vom Himmel, und der Wald nahm sich Gasse um Gasse zurück. Nun wächst Moos auf den Schwellen, und das Rudel schläft in weichen Betten.'],
+    ['Das Wiegenlied der Wölfe', 'Tief in den Winternächten, so erzählt man, weht ein Lied über die Hügel. Es klingt sanft wie ein Wiegenlied, und doch singt es kein Mensch. Es erzählt von einem Dorf, das am hellen Tage suchte und suchte und die Wahrheit nicht fand, obwohl sie mit am Tische saß und ihm das Brot reichte. Schlaft, singen die Wölfe, schlaft nur ein. Düsterwald ist jetzt unser.'],
   ],
   dorf: [
-    ['Sonnenaufgang', 'Der letzte Wolf ist gefallen. Langsam hebt sich der Nebel, und zum ersten Mal seit Wochen wärmt die Sonne die Dächer. Ihr habt Freunde verloren, aber ihr habt nicht aufgegeben. Heute Nacht darf Düsterwald wieder ohne Angst schlafen.'],
-    ['Das Freudenfeuer', 'Auf dem Marktplatz lodert ein Feuer, so hoch wie der Kirchturm. Ihr habt hingehört, nachgefragt und zusammengehalten. Die Bestien dachten, Angst würde euch trennen. Sie haben sich geirrt. Man wird noch lange Lieder über diese Nacht singen.'],
-    ['Die Glocke schweigt', 'Um Mitternacht wartet das ganze Dorf unter dem Turm. Die Glocke bleibt stumm. Jemand lacht, dann weinen alle gleichzeitig. Der Fluch ist gebrochen. Und trotzdem schaut ihr euch beim Vollmond noch einmal ganz genau an.'],
+    ['Sonnenaufgang', 'Und siehe da, der letzte Wolf war gefallen. Ganz langsam hob sich der Nebel, und zum ersten Mal seit vielen Wochen legte sich die Sonne warm und golden auf die Dächer. Ihr habt Freunde verloren, doch den Mut habt ihr nie verloren. Und so darf Düsterwald heute Nacht wieder die Augen schließen, ganz ohne Furcht.'],
+    ['Das Freudenfeuer', 'Auf dem Marktplatz loderte ein Feuer, so hoch wie der Kirchturm, und seine Funken tanzten bis zu den Sternen. Ihr habt genau hingehört, klug nachgefragt und fest zusammengehalten. Die Bestien glaubten, die Angst würde euch entzweien. Doch sie haben sich geirrt. Und noch in vielen Jahren wird man an warmen Öfen Lieder von dieser Nacht singen.'],
+    ['Die Glocke schweigt', 'Als die Mitternacht nahte, stand das ganze Dorf unter dem Turm und hielt den Atem an. Man wartete und lauschte, doch die Glocke blieb stumm. Da begann einer zu lachen, und dann weinten alle zugleich vor Glück. Der Fluch war gebrochen. Und dennoch: Wenn der Mond voll und rund am Himmel steht, schaut ihr einander noch einmal ganz genau an.'],
+    ['Die Laternen von Düsterwald', 'Es war einmal ein Dorf, in dem die Furcht so dunkel war, dass keine Kerze gegen sie ankam. Da rückten die Menschen zusammen, und jeder brachte sein kleines Licht mit: eine Frage, ein gutes Gedächtnis, ein mutiges Wort. Viele kleine Flammen wurden zu einem hellen Schein, in dem sich kein Wolf mehr verbergen konnte. Seither hängt in jedem Fenster eine Laterne, zum Zeichen, dass hier niemand allein wacht.'],
+    ['Der Frühling kehrt zurück', 'Kaum war das letzte Heulen verklungen, da taute der Frost von den Scheiben. Die Brunnen plätscherten wieder, die Kinder liefen barfuß über die Wiesen, und aus der Backstube duftete es nach frischem Brot. Leise gedachte man derer, die fehlten, und pflanzte für jeden von ihnen einen Apfelbaum. Und wenn die Bäume nicht verdorrt sind, so blühen sie noch heute.'],
   ],
   liebe: [
-    ['Zwei Schatten im Mondlicht', 'Am Ende war das Dorf leer, bis auf zwei. Sie standen sich gegenüber und hätten Feinde sein sollen. Stattdessen nahmen sie sich an der Hand und gingen in den Wald. Ob Wolf oder Mensch, fragte keiner mehr. Die Liebe hat gewonnen.'],
-    ['Der Schwur', 'Während alle nach Monstern suchten, hüteten zwei ein Geheimnis. Jede Stimme, jede Lüge, jeder Blick diente nur einem Ziel: gemeinsam den Morgen zu erleben. Sie haben ihn erlebt. Alle anderen nicht.'],
-    ['Amors Meisterschuss', 'Irgendwo auf einem Ast sitzt Amor, legt den Bogen weg und ist sehr zufrieden mit sich. Ein Pfeil, zwei Herzen und ein ganzes Dorf, das nichts bemerkt hat. Das Liebespaar gewinnt.'],
+    ['Zwei Schatten im Mondlicht', 'Am Ende lag das Dorf verlassen da, und nur zwei waren noch übrig. Sie standen einander gegenüber im silbernen Licht und hätten eigentlich Feinde sein sollen. Doch statt zu kämpfen, reichten sie sich die Hand und gingen gemeinsam in den Wald. Ob Wolf oder Mensch, danach fragte keiner mehr. Denn die Liebe hatte gewonnen.'],
+    ['Der Schwur', 'Während alle anderen nach Ungeheuern suchten, hüteten zwei von ihnen ein süßes Geheimnis. Sie hatten sich etwas geschworen, ohne dass ein Ohr es hörte: Jede Stimme, jede Lüge und jeder Blick sollte nur einem einzigen Ziel dienen, gemeinsam den Morgen zu erleben. Und sie haben ihn erlebt. Alle anderen nicht.'],
+    ['Amors Meisterschuss', 'Hoch oben auf einem Ast, wo die Zweige im Mondschein schimmern, sitzt der kleine Amor, legt seinen Bogen beiseite und ist überaus zufrieden mit sich. Ein einziger Pfeil, zwei Herzen und ein ganzes Dorf, das nicht das Geringste bemerkt hat. Fürwahr, ein Meisterschuss! Das Liebespaar gewinnt.'],
+    ['Die Rose im Schnee', 'Es war einmal ein Winter, so bitter, dass alles Gute zu erfrieren schien. Doch mitten im Schnee erblühte eine Rose mit zwei Blüten an einem Stiel. So waren auch die beiden: Wohin das eine Herz sich neigte, dorthin neigte sich das andere. Der Sturm riss alles fort, was um sie stand, sie aber hielten einander fest. Und wo sie nun wohnen, da ist immer Frühling.'],
+    ['Das Lied der zwei Herzen', 'Die Spielleute singen von zweien, die ein unsichtbarer Faden verband, fein wie Mondlicht und stärker als Eisen. Am Tage wagten sie kaum, sich anzusehen, in der Nacht bangte eines um das andere. Als schließlich Stille über Düsterwald fiel, traten sie Hand in Hand aus dem Schatten und brauchten sich nicht länger zu verstecken. Und wenn sie nicht gestorben sind, so lieben sie sich noch heute.'],
   ],
-  niemand: [['Verlassenes Dorf', 'Der Wind geht durch leere Gassen. Niemand hat gesiegt, niemand erzählt, was geschah. Nur der Mond hat alles gesehen, und er schweigt.']],
+  niemand: [['Verlassenes Dorf', 'Nun streicht nur noch der Wind durch die leeren Gassen und klappert leise mit den Fensterläden. Niemand hat gesiegt, und niemand ist geblieben, um zu erzählen, was geschah. Allein der Mond hat alles gesehen, doch er schweigt.']],
 };
 // Was der Erzähler vor dem nächsten Schritt vorliest, und was auf dem Knopf steht
 const CUES = {
-  amor: ['Der Mond steigt über Düsterwald. Schließt eure Augen. … Amor, du Kind der Nacht, erwache und spanne deinen Bogen.', '💘 Amor wecken'],
-  liebende: ['Zwei Pfeile haben getroffen. Ihr beiden, öffnet die Augen und erkennt, wem euer Herz gehört.', '💞 Die Verliebten wecken'],
-  beschuetzer: ['Ein Wächter schleicht durch die Gassen. Beschützer, erwache. Vor wessen Tür hältst du heute Wache?', '🛡️ Beschützer wecken'],
-  woelfe: ['Hört ihr das? Krallen auf Stein. … Werwölfe, erwacht. Seht euch an, leise, und sucht eure Beute.', '🐺 Werwölfe wecken'],
-  seherin: ['Die Wölfe legen sich nieder. Seherin, öffne dein inneres Auge. Welche Seele willst du durchschauen?', '🔮 Seherin wecken'],
-  hexe: ['Im Kessel beginnt es zu brodeln. Hexe, erwache. Leben oder Tod, du hast die Wahl.', '🧪 Hexe wecken'],
-  morgen: ['Der erste Hahn kräht. Reibt euch den Schlaf aus den Augen. Nicht jeder von euch wird das tun.', '☀️ Das Dorf wecken'],
+  amor: ['Sanft steigt der Mond über Düsterwald. Schließt nun eure Augen. … Amor, du Kind der Nacht, erwache und spanne deinen goldenen Bogen.', '💘 Amor wecken'],
+  liebende: ['Zwei Pfeile haben ihr Ziel gefunden. Ihr beiden, öffnet die Augen und erkennt, wem euer Herz von nun an gehört.', '💞 Die Verliebten wecken'],
+  beschuetzer: ['Leise schreitet ein Wächter durch die dunklen Gassen. Beschützer, erwache. Vor wessen Tür hältst du heute Nacht Wache?', '🛡️ Beschützer wecken'],
+  woelfe: ['Hört ihr das? Krallen scharren über Stein. … Werwölfe, erwacht. Blickt einander an, ganz leise, und wählt eure Beute.', '🐺 Werwölfe wecken'],
+  seherin: ['Die Wölfe betten sich zur Ruhe. Seherin, öffne dein inneres Auge. In wessen Seele möchtest du blicken?', '🔮 Seherin wecken'],
+  hexe: ['Im Kessel beginnt es zu brodeln und zu dampfen. Hexe, erwache. Leben oder Tod, die Wahl liegt in deiner Hand.', '🧪 Hexe wecken'],
+  morgen: ['Der erste Hahn kräht den Morgen herbei. Reibt euch den Schlaf aus den Augen. Doch nicht jedem von euch wird das vergönnt sein.', '☀️ Das Dorf wecken'],
 };
 
 // Kartenbilder: werden im Browser gemalt (540 x 540)
@@ -597,19 +603,19 @@ function cardArt(role) {
 
 const ROLES = {
   Werwolf: { color: '#7a1022',
-    info: 'Nachts wachst du mit den anderen Werwölfen auf und ihr wählt ein Opfer. Tagsüber tust du so, als wärst du harmlos.' },
+    info: 'Nachts erwachst du mit deinem Rudel, und gemeinsam wählt ihr ein Opfer. Am Tage gibst du dich ganz harmlos.' },
   Hexe: { color: '#1f5a3a',
-    info: 'Du hast einen Heiltrank und einen Gifttrank, jeden nur einmal. Nachts erfährst du das Opfer und kannst es retten oder jemanden vergiften.' },
+    info: 'Du hütest einen Heiltrank und einen Gifttrank, jeden nur ein einziges Mal. Nachts erfährst du, wen es getroffen hat, und kannst das Opfer retten oder jemanden vergiften.' },
   Seherin: { color: '#2b2a7a',
-    info: 'Jede Nacht darfst du dir die Karte einer lebenden Person ansehen. Nutze dein Wissen, aber verrate dich nicht zu früh.' },
+    info: 'Jede Nacht darfst du einen Blick auf die Karte einer lebenden Person werfen. Nutze dein Wissen klug, aber verrate dich nicht zu früh.' },
   Amor: { color: '#8c2766',
-    info: 'In der ersten Nacht machst du zwei Personen zu einem Liebespaar. Stirbt eine, stirbt die andere mit.' },
+    info: 'In der ersten Nacht vereinst du zwei Personen zu einem Liebespaar. Stirbt die eine, so stirbt auch die andere.' },
   'Beschützer': { color: '#1d4f7a',
-    info: 'Jede Nacht schützt du eine Person vor den Werwölfen, aber nie zweimal hintereinander dieselbe.' },
+    info: 'Jede Nacht bewahrst du eine Person vor den Werwölfen, doch niemals zweimal hintereinander dieselbe.' },
   'Jäger': { color: '#2f4a1c',
-    info: 'Wenn du stirbst, nimmst du mit einem letzten Schuss eine andere Person mit.' },
+    info: 'Wenn du stirbst, nimmst du mit deinem letzten Schuss eine andere Person mit.' },
   'Alter Mann': { color: '#4a4a55',
-    info: 'Du überlebst den ersten Angriff der Werwölfe. Töten dich das Dorf, die Hexe oder der Jäger, verliert das Dorf seine Sonderfähigkeiten.' },
+    info: 'Den ersten Angriff der Werwölfe überstehst du. Töten dich aber das Dorf, die Hexe oder der Jäger, so verliert das Dorf seine Sonderfähigkeiten.' },
   'Sündenbock': { color: '#6b3a2a',
     info: 'Endet die Abstimmung unentschieden, stirbst du.' },
   'Bürgermeister': { color: '#7a6a14',
@@ -735,17 +741,17 @@ function narratorView() {
   if (S.phase === 'rollen') c.append(el('small', 'Such dir eine Einstiegsgeschichte aus und lies sie vor:'),
     storyPicker(INTROS, intro, i => intro = i), go('🌙 Die Nacht beginnen', 'night'));
   else if (S.phase === 'schlaf') c.append(read(), cue(CUES[S.pending][0]), go(CUES[S.pending][1], 'go'));
-  else if (S.phase === 'tag') c.append(read(), cue('Das Dorf erwacht. ' + S.news.join(' ') + ' Nun redet. Wer von euch trägt das Fell unter der Haut?'),
+  else if (S.phase === 'tag') c.append(read(), cue('Das Dorf erwacht. ' + S.news.join(' ') + ' Nun sprecht. Wer von euch trägt heimlich ein Wolfsfell unter der Haut?'),
     el('div', '', { className: 'clock', id: 'clock' }), go('🗳️ Abstimmung starten', 'voteStart'));
-  else if (S.phase === 'abstimmung') c.append(read(), cue('Die Zeit der Worte ist vorbei. Zeigt auf den, den ihr für schuldig haltet.'),
+  else if (S.phase === 'abstimmung') c.append(read(), cue('Die Zeit der Worte ist verstrichen. Nun zeigt auf den, den ihr für schuldig haltet.'),
     text('Abgestimmt: ' + S.voteCount), go('Abstimmung beenden', 'voteEnd'));
-  else if (S.phase === 'ergebnis') c.append(read(), cue(S.news.join(' ') + ' Die Sonne sinkt, und das Dorf geht schweigend nach Hause.'),
+  else if (S.phase === 'ergebnis') c.append(read(), cue(S.news.join(' ') + ' Die Sonne versinkt hinter den Tannen, und schweigend kehrt das Dorf heim.'),
     S.tally && S.cfg.showVoters ? voteStage() : '', go('🌙 Die Nacht beginnen', 'night'));
   else if (S.phase === 'ende') {
     const kind = /Werwölfe/.test(S.winner) ? 'wolf' : /Dorf/.test(S.winner) ? 'dorf' : /Liebespaar/.test(S.winner) ? 'liebe' : 'niemand';
     c.append(el('h2', '🏆 ' + S.winner), ...S.news.map(text), el('small', 'Such dir ein Ende aus und lies es vor:'),
       storyPicker(ENDINGS[kind], ending, i => ending = i), go('Neue Runde', 'again'));
-  } else if (S.phase === 'jaeger') c.append(read(), cue('Mit letzter Kraft hebt der Jäger seine Waffe …'), btn('Schuss überspringen', () => act('skip')));
+  } else if (S.phase === 'jaeger') c.append(read(), cue('Mit letzter Kraft hebt der Jäger noch einmal seine Waffe …'), btn('Schuss überspringen', () => act('skip')));
   else c.append(el('h2', TITLES[S.phase]), text('Warte, bis die Aktion erledigt ist. Ist die Rolle tot oder passiert nichts, tippe auf „Weiter“.'),
     btn('Weiter (Schritt beenden)', () => act('skip')));
   c.append(...marks.map(text), board());
