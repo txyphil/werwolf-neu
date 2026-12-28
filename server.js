@@ -36,7 +36,7 @@ function reset(r) {
   Object.assign(r, { phase: 'lobby', night: 0, lovers: [], seen: [], wolfVotes: {}, victim: null,
     poisoned: null, potions: { heal: true, poison: true }, witchStep: null, seerResult: null,
     votes: {}, tally: null, news: [], winner: null,
-    chat: [], dchat: [], healed: null, burn: [], burned: false, guarded: null, oldHit: false, powerless: false, hunter: null, after: null });
+    chat: [], dchat: [], healed: null, burn: [], burned: false, deaths: null, guarded: null, oldHit: false, powerless: false, hunter: null, after: null });
   r.players.forEach(p => { p.alive = true; p.role = null; });
 }
 
@@ -62,7 +62,7 @@ function start(r) {
 
 function beginNight(r) {
   r.night++;
-  Object.assign(r, { victim: null, poisoned: null, wolfVotes: {}, news: [], votes: {}, tally: null, healed: null, burn: [], burned: false });
+  Object.assign(r, { victim: null, poisoned: null, wolfVotes: {}, news: [], votes: {}, tally: null, healed: null, burn: [], burned: false, deaths: null });
   advance(r, r.night === 1 ? 'amor' : 'beschuetzer');
 }
 
@@ -136,13 +136,15 @@ function finish(r, after) {
   r.phase = after;
   checkWin(r);
   if (r.phase !== 'tag') return;
-  r.voteAt = Date.now() + r.cfg.discuss * SEKUNDE;
-  if (!r.cfg.narrator) r.timer = setTimeout(() => openVote(r), r.cfg.discuss * SEKUNDE);
+  const wait = (r.cfg.discuss + 10) * SEKUNDE;
+  r.voteAt = Date.now() + wait;
+  if (!r.cfg.narrator) r.timer = setTimeout(() => openVote(r), wait);
 }
 
 function morning(r) {
   clearTimeout(r.timer);
   r.news = [];
+  const before = alive(r);
   let victim = r.victim;
   if (victim && victim === r.guarded) victim = null;
   const old = victim && byId(r, victim).role === 'Alter Mann';
@@ -151,6 +153,7 @@ function morning(r) {
   if (r.poisoned) kill(r, r.poisoned, 'ist in dieser Nacht gestorben', 'hexe');
   if (victim) kill(r, victim, 'ist in dieser Nacht gestorben', 'wolf');
   if (!r.news.length) r.news.push('In dieser Nacht ist niemand gestorben.');
+  r.deaths = before.filter(p => !p.alive).map(p => p.id);
   finish(r, 'tag');
 }
 
@@ -168,7 +171,7 @@ function endVote(r) {
   const name = id => byId(r, id).name;
   r.tally = Object.keys(count).sort((a, b) => count[b] - count[a]).map(id => ({ id, name: name(id), n: count[id],
     voters: r.cfg.showVoters ? Object.keys(r.votes).filter(v => r.votes[v] === id).map(name) : null }));
-  r.news = []; r.burned = false; r.burn = [];
+  r.news = []; r.burned = false; r.burn = []; r.deaths = null;
   const goat = alive(r).find(p => p.role === 'Sündenbock');
   // Ins Feuer kommt nur die rausgewählte Karte, wer sonst noch stirbt, wird einfach grau
   if (top.length === 1) { r.burn = [top[0]]; kill(r, top[0], 'wurde vom Dorf rausgewählt', 'dorf'); }
@@ -316,6 +319,7 @@ function view(r, me) {
   if (r.phase === 'tag') v.secondsLeft = Math.max(0, Math.ceil((r.voteAt - Date.now()) / SEKUNDE));
   if (r.tally && ['ergebnis', 'ende', 'jaeger'].includes(r.phase)) Object.assign(v, { tally: r.tally, burn: r.burn, burned: r.burned });
   if (r.phase === 'jaeger') v.hunter = r.hunter;
+  if (r.deaths && !r.tally && ['tag', 'ende', 'jaeger'].includes(r.phase)) v.deaths = r.deaths;
   if (r.phase === 'beschuetzer' && me.role === 'Beschützer') v.lastGuard = r.lastGuard;
   v.powerless = r.powerless;
   if (r.phase === 'liebende') v.loveSeen = r.seen.includes(me.id);
