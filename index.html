@@ -66,6 +66,8 @@
   .cloud{top:20px;left:0;width:340px;height:90px;border-radius:50%;background:#aab0d845;filter:blur(22px);animation:drift 55s linear infinite}
   .cloud.two{top:150px;width:260px;opacity:.6;animation-duration:80s;animation-delay:-40s}
   @keyframes drift{from{transform:translateX(-360px)}to{transform:translateX(100vw)}}
+  .pick{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:8px 0}
+  .pick select{font:inherit;padding:10px 12px;border-radius:10px;background:#12142b;color:#fff;border:1px solid #e8c66a88}
   .stepper{display:flex;align-items:center;gap:10px;text-align:center}
   .stepper b{flex:1}
   .stepper button{width:56px}
@@ -176,18 +178,23 @@
   button.big{font-size:20px;padding:16px}
   .script button{font-size:15px;padding:9px}
   .moonbig{font-size:80px;text-align:center;animation:hover 3s ease-in-out infinite}
-  #banner{position:fixed;inset:0;z-index:20;pointer-events:none;display:flex;align-items:center;justify-content:center}
+  #banner{position:fixed;inset:0;z-index:30;pointer-events:none;display:flex;align-items:center;justify-content:center}
   .shout{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;text-align:center;padding:16px;
-    background:radial-gradient(circle,#1a0b3df2,#05030ff5);animation:shout 3s both}
+    background:radial-gradient(circle,#1a0b3df2,#05030ff5);animation:shout 2s both}
   .shout.red{background:radial-gradient(circle,#5c0614f2,#0d0103f7)}
   .shout .icon{font-size:110px;animation:hover 1.4s ease-in-out infinite}
   .shout .line{font:900 clamp(34px,8vw,90px)/1.15 Titel,Georgia,serif;color:#ffe9a8;text-shadow:0 0 30px var(--glow),0 4px 0 #3a1a05}
   .shout .you{font:700 28px Titel,Georgia,serif;color:#fff}
   @keyframes shout{0%{opacity:0;transform:scale(1.25)}10%,82%{opacity:1;transform:none}100%{opacity:0;visibility:hidden}}
   #pyre{position:fixed;inset:0;z-index:25;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;overflow:hidden;cursor:pointer;
-    background:radial-gradient(ellipse at 50% 100%,#7a2a05 0,#1c0906 45%,#04030a 80%);animation:fadein .5s both}
+    background:radial-gradient(ellipse at 50% 100%,#7a2a05 0,#1c0906 45%,#04030a 80%)}
   #pyre h2{position:absolute;top:5vh;left:0;right:0;text-align:center;font-size:clamp(28px,6vw,56px);color:#ffe29a;text-shadow:0 0 24px #ff6a00}
-  #pyre>.stage{margin:auto}
+  #pyre>.stage{margin:auto auto 14px;padding:0 10px}
+  #pyre>.foot{margin:0 auto auto;text-align:center;padding:0 16px;min-height:70px}
+  #pyre .stage .tile{width:min(150px,28vw);transition:opacity .9s,transform .9s}
+  #pyre .stage.picked .tile{animation:none}
+  #pyre .stage.picked .tile:not(.chosen){opacity:0;transform:scale(.6)}
+  #pyre .stage.picked .chosen{transform:scale(1.3)}
   .victims{display:flex;gap:18px;justify-content:center;position:absolute;left:0;right:0;top:17vh;z-index:1}
   .victim{width:min(230px,42vw,28vh);text-align:center;animation:drop 5s linear both}
   .victim b{display:block;font:700 24px Titel,Georgia,serif;text-shadow:0 2px 8px #000}
@@ -204,7 +211,7 @@
   .logs::before,.logs::after{content:'';position:absolute;left:0;right:0;top:30%;height:55%;border-radius:40px;background:repeating-linear-gradient(90deg,#3b1f0e 0 26px,#241208 26px 40px);box-shadow:inset 0 6px 10px #ff6a0099,0 6px 12px #000}
   .logs::before{transform:rotate(9deg)}.logs::after{transform:rotate(-9deg)}
   @keyframes fadein{from{opacity:0}}
-  @keyframes drop{0%{opacity:0;transform:translateY(-14vh) scale(.5)}9%{opacity:1;transform:scale(1.14)}30%{transform:scale(1.14)}34%{transform:translateY(-3vh) rotate(-7deg) scale(1.14)}
+  @keyframes drop{0%{transform:scale(1.14)}30%{transform:scale(1.14)}34%{transform:translateY(-3vh) rotate(-7deg) scale(1.14)}
     48%{transform:translateY(29vh) rotate(14deg) scale(.95)}53%{transform:translateY(25vh) rotate(7deg) scale(.95)}58%,100%{opacity:1;transform:translateY(28vh) rotate(9deg) scale(.95)}}
   @keyframes scorch{0%,48%{filter:none}62%{filter:sepia(1) saturate(6) hue-rotate(-25deg) brightness(1.3)}80%{filter:sepia(1) brightness(.5) contrast(1.3)}100%{filter:grayscale(1) brightness(.75)}}
   @keyframes char-up{0%{height:0;opacity:1}75%{height:72%;opacity:1}100%{height:90%;opacity:.35}}
@@ -300,6 +307,14 @@ const TITLES = { schlaf: '🌙 Alle schlafen', amor: '💘 Amor erwacht', lieben
   seherin: '🔮 Die Seherin erwacht', hexe: '🧪 Die Hexe erwacht',
   beschuetzer: '🛡️ Der Beschützer erwacht' };
 
+function discussPicker(value) {
+  const label = el('label', '⏱ Diskussionszeit', { className: 'pick' }), sel = el('select', '', { disabled: !S.host });
+  for (let m = 1; m <= 10; m++) sel.append(el('option', `${m} ${m === 1 ? 'Minute' : 'Minuten'}`, { value: m * 60, selected: value === m * 60 }));
+  sel.onchange = () => act('settings', { discuss: Number(sel.value) });
+  label.append(sel);
+  return label;
+}
+
 function lobby() {
   const c = S.cfg, n = S.players.length;
   const SPECIAL = [['amor', '💘 Amor'], ['seherin', '🔮 Seherin'], ['hexe', '🧪 Hexe'], ['beschuetzer', '🛡️ Beschützer'],
@@ -330,8 +345,7 @@ function lobby() {
     presets,
     row, ...SPECIAL.map(([k, label]) => toggle(k, label)),
     el('h2', '⚙️ Regeln'),
-    btn(`⏱ Diskussion: ${c.discuss < 60 ? c.discuss + ' Sekunden' : c.discuss / 60 + ' Min.'}`,
-      () => act('settings', { discuss: { 30: 60, 60: 120, 120: 180, 180: 30 }[c.discuss] }), '', !S.host),
+    discussPicker(c.discuss),
     btn(`Wer wen gewählt hat: ${c.showVoters ? 'sichtbar' : 'geheim'}`, () => act('settings', { showVoters: !c.showVoters }), '', !S.host),
     btn(`Rolle der Toten: ${c.showRole ? 'wird gezeigt' : 'bleibt geheim'}`, () => act('settings', { showRole: !c.showRole }), '', !S.host),
     text(villagers >= 0 ? `Dorfbewohner: ${villagers}` : 'Zu viele Rollen für so wenige Spieler.'),
@@ -606,7 +620,7 @@ const ROLES = {
 
 // Kartentisch, Werkzeuge und Spielablauf
 let tool = null, peek = false, built = '';
-const seenDead = new Set(), seenOpen = new Set();
+const seenOpen = new Set();
 const ASCII = { Werwolf: 'werwolf', Hexe: 'hexe', Seherin: 'seherin', Amor: 'amor', 'Beschützer': 'beschuetzer', 'Jäger': 'jaeger',
   'Alter Mann': 'altermann', 'Sündenbock': 'suendenbock', 'Bürgermeister': 'buergermeister', Dorfbewohner: 'dorfbewohner' };
 const ownPhotos = {}; // eigene Bilder (karte-werwolf.jpg usw.) ersetzen die gemalten
@@ -642,7 +656,6 @@ function roleCard(footer) {
 
 // Alle Spieler als Karten. o: pick(p), can(p), sel, grey(p), face(p), note(p)
 function board(o = {}) {
-  if (S.burn) S.burn.forEach(id => seenDead.add(id)); // wer gerade verbrannt wurde, brennt nicht zweimal
   const grid = el('div', '', { className: 'grid' });
   S.players.forEach(p => {
     const mine = p.id === S.me.id;
@@ -662,7 +675,6 @@ function board(o = {}) {
     const dead = !p.alive;
     if (dead) {
       holder.classList.add('gone');
-      if (!seenDead.has(p.id)) { seenDead.add(p.id); holder.classList.add('burn'); holder.append(el('div', '', { className: 'fire' })); }
     } else if (o.grey && o.grey(p)) holder.classList.add('gone', 'marked');
     const badge = ((S.partner && S.partner.id === p.id) || (S.lovers || []).includes(p.id) ? '💞' : '') + (!mine && S.me.role === 'Werwolf' && p.role === 'Werwolf' && S.phase !== 'rollen' ? '🐺' : '') + (dead ? '💀' : '');
     if (badge) holder.append(el('i', badge));
@@ -688,7 +700,7 @@ function voteStage() {
     const holder = el('div', '', { className: 'holder' });
     const out = burnt.includes(id);
     holder.append(makeCard(out && p.role ? p.role : null, true));
-    if (out) { holder.classList.add('gone'); seenDead.add(id); seenOpen.add(id + p.role); }
+    if (out) { holder.classList.add('gone'); seenOpen.add(id + p.role); }
     tile.append(holder, el('b', p.name), el('small', t ? `${t.n} ${t.n === 1 ? 'Stimme' : 'Stimmen'}` : 'stirbt mit'));
     if (t && t.voters) tile.append(el('small', 'von ' + t.voters.join(', ')));
     stage.append(tile);
@@ -850,7 +862,7 @@ function renderTool() {
 
 function render() {
   if (!S) return;
-  if (S.phase === 'lobby' || S.phase === 'rollen') { seenDead.clear(); seenOpen.clear(); }
+  if (S.phase === 'lobby' || S.phase === 'rollen') seenOpen.clear();
   // Nur neu aufbauen, wenn sich wirklich etwas geändert hat, sonst würden Animationen neu starten
   const { chat: _a, dead: _b, secondsLeft, ...rest } = S;
   const key = JSON.stringify([rest, picked, presetOpen, tool, peek]);
@@ -874,7 +886,8 @@ const NEWS = { schlaf: ['🌙', 'Alle schlafen'], amor: ['💘', 'Amor erwacht']
   beschuetzer: ['🛡️', 'Der Beschützer erwacht'], woelfe: ['🐺', 'Die Werwölfe erwachen'], seherin: ['🔮', 'Die Seherin erwacht'],
   hexe: ['🧪', 'Die Hexe erwacht'], tag: ['☀️', 'Das Dorf erwacht'], abstimmung: ['🗳️', 'Die Abstimmung beginnt'], jaeger: ['🏹', 'Der Jäger schießt'] };
 function announce() {
-  const n = NEWS[S.phase];
+  // nach der Abstimmung nur einmal: "Die Abstimmung ist beendet"
+  const n = voteShown() ? (pyreKey === S.night ? null : ['🗳️', 'Die Abstimmung ist beendet']) : NEWS[S.phase];
   if (!n) return banner.replaceChildren();
   const wolf = S.phase === 'woelfe' && S.me.alive && S.me.role === 'Werwolf';
   const own = S.me.alive && S.me.role === { amor: 'Amor', beschuetzer: 'Beschützer', seherin: 'Seherin', hexe: 'Hexe' }[S.phase];
@@ -884,24 +897,61 @@ function announce() {
   if (own) box.append(el('div', 'Du bist dran!', { className: 'you' }));
   banner.replaceChildren(box);
   clearTimeout(announce.t);
-  announce.t = setTimeout(() => banner.replaceChildren(), 3000); // Einblendung sicher nach 3 Sekunden weg
+  announce.t = setTimeout(() => banner.replaceChildren(), 2000); // Einblendung sicher nach 2 Sekunden weg
 }
 
-// Lagerfeuer: erst (falls erlaubt) die Stimmen, dann fliegt die Karte ins Feuer und wird nach 5 Sekunden grau
+// Nach der Abstimmung: verdeckte Karten mit Stimmen, dann wandert die gewählte ins Lagerfeuer.
+// Mit Erzähler bestimmt er den Moment.
 const pyre = document.getElementById('pyre');
-let pyreTimers = [];
-function closePyre() { pyreTimers.forEach(clearTimeout); pyreTimers = []; pyre.hidden = true; pyre.replaceChildren(); }
-function bonfire() {
-  closePyre();
-  const out = S.burn.map(id => S.players.find(p => p.id === id)).filter(Boolean);
-  if (!out.length) return;
-  const later = (ms, fn) => pyreTimers.push(setTimeout(fn, ms));
-  const burnScene = () => {
+let pyreTimers = [], pyreKey = null, pyreWaiting = false, pyreDone = false;
+const voteShown = () => S.tally && ['ergebnis', 'ende', 'jaeger'].includes(S.phase);
+const later = (ms, fn) => pyreTimers.push(setTimeout(fn, ms));
+function closePyre() { pyreTimers.forEach(clearTimeout); pyreTimers = []; pyreWaiting = false; pyre.hidden = true; pyre.replaceChildren(); }
+function pyreSync() {
+  if (!voteShown()) { closePyre(); pyreKey = null; return; }
+  if (pyreKey !== S.night) { pyreKey = S.night; openPyre(); }
+  else if (S.burned && pyreWaiting) ignite();
+}
+function openPyre() {
+  closePyre(); pyreDone = false;
+  pyre.hidden = false; // sofort abdunkeln, damit nichts vorher verraten wird
+  later(2000, () => { // erst wenn die Einblendung weg ist
+    const stage = el('div', '', { className: 'stage' });
+    [...new Set([...S.tally.map(t => t.id), ...S.burn])].forEach((id, i) => {
+      const p = S.players.find(x => x.id === id), t = S.tally.find(x => x.id === id);
+      const tile = el('div', '', { className: 'tile' + (S.burn.includes(id) ? ' chosen' : ''), style: `animation-delay:${i * .12}s` });
+      const holder = el('div', '', { className: 'holder' });
+      holder.append(makeCard(null));
+      const n = t ? t.n : 0;
+      tile.append(holder, el('b', p.name), el('small', `${n} ${n === 1 ? 'Stimme' : 'Stimmen'}`));
+      if (t && t.voters) tile.append(el('small', 'von ' + t.voters.join(', ')));
+      stage.append(tile);
+    });
+    const foot = el('div', '', { className: 'foot' });
+    pyre.replaceChildren(el('h2', S.burn.length ? 'So hat das Dorf gewählt' : 'Niemand wird rausgewählt'), stage, foot);
+    if (!S.burn.length) { pyreDone = true; later(5000, closePyre); return; }
+    pyreWaiting = true;
+    if (S.burned) later(1500, ignite);
+    else if (!S.narratorName) later(3500, ignite);
+    else if (S.narrator) foot.append(btn('🔥 Ins Feuer werfen', () => act('burn'), 'main big'));
+    else foot.append(el('p', 'Der Erzähler entscheidet, wann die Karte brennt.'));
+  });
+}
+function ignite() {
+  if (!pyreWaiting || !pyre.querySelector('.stage')) return;
+  pyreWaiting = false;
+  pyre.querySelector('.foot').replaceChildren();
+  pyre.querySelector('.stage').classList.add('picked'); // die anderen verblassen, die gewählte wird größer
+  later(1500, () => {
+    const out = S.burn.map(id => S.players.find(p => p.id === id)).filter(Boolean);
     const row = el('div', '', { className: 'victims' });
     out.forEach(p => {
       const box = el('div', '', { className: 'victim' });
       const holder = el('div', '', { className: 'holder' });
-      holder.append(makeCard(S.cfg.showRole ? p.role : null, false), el('div', '', { className: 'fire' }));
+      const flip = makeCard(S.cfg.showRole ? p.role : null);
+      flip.classList.remove('open');
+      if (S.cfg.showRole && p.role) later(2400, () => flip.classList.add('open')); // dreht sich beim Verbrennen um
+      holder.append(flip, el('div', '', { className: 'fire' }));
       box.append(holder, el('b', p.name));
       row.append(box);
     });
@@ -910,24 +960,11 @@ function bonfire() {
     for (let i = 0; i < 28; i++) camp.append(el('i', '', { style: `left:${10 + (i * 29) % 80}%;animation-delay:-${(i * .31) % 3}s;animation-duration:${2 + (i % 5) * .4}s` }));
     camp.append(el('div', '', { className: 'logs' }));
     pyre.replaceChildren(el('h2', 'Ins Feuer!'), row, camp);
-    later(5200, () => pyre.querySelector('h2').textContent = out.map(p => p.name).join(' und ') + (out.length > 1 ? ' sind' : ' ist') + ' raus.');
+    later(5200, () => { pyreDone = true; pyre.querySelector('h2').textContent = out.map(p => p.name).join(' und ') + ' ist raus.'; });
     later(8000, closePyre);
-  };
-  pyre.hidden = false;
-  if (S.cfg.showVoters && S.tally && S.tally.length) { // zuerst nur die Gewählten, groß, mit ihren Stimmen
-    const stage = el('div', '', { className: 'stage' });
-    S.tally.forEach(t => {
-      const tile = el('div', '', { className: 'tile' });
-      const holder = el('div', '', { className: 'holder' });
-      holder.append(makeCard(null));
-      tile.append(holder, el('b', t.name), el('small', `${t.n} ${t.n === 1 ? 'Stimme' : 'Stimmen'}`), el('small', t.voters ? 'von ' + t.voters.join(', ') : ''));
-      stage.append(tile);
-    });
-    pyre.replaceChildren(el('h2', 'So habt ihr gewählt'), stage);
-    later(3500, burnScene);
-  } else burnScene();
+  });
 }
-pyre.onclick = closePyre;
+pyre.onclick = () => { if (pyreDone) closePyre(); };
 
 function update(data) {
   const json = JSON.stringify(data);
@@ -938,11 +975,11 @@ function update(data) {
     lastPhase = phase; flipped = false; peek = false; picked = []; tool = null; errorEl.textContent = '';
     document.body.dataset.phase = S.phase;
     announce();
-    if (S.burn && S.burn.length && ['ergebnis', 'ende'].includes(S.phase)) bonfire(); else closePyre();
     if (S.phase === 'lobby' || S.phase === 'rollen') intro = ending = null;
     document.body.dataset.mood = { tag: 'tag', abstimmung: 'vote', ergebnis: 'vote', liebende: 'love', amor: 'love', ende: 'tag' }[S.phase] || 'nacht';
     app.classList.add('new'); setTimeout(() => app.classList.remove('new'), 1100);
   }
+  pyreSync();
   render();
 }
 
