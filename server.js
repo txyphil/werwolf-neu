@@ -41,10 +41,12 @@ function reset(r) {
 }
 
 const maxWolves = n => Math.max(1, Math.floor((n - 1) / 2));
-const wolfCount = r => r.cfg.wolves || (r.players.length >= 12 ? 3 : r.players.length >= 7 ? 2 : 1);
+// Mit Erzähler spielt der Raumersteller nicht mit
+const seats = r => r.cfg.narrator ? r.players.slice(1) : r.players;
+const wolfCount = r => r.cfg.wolves || (seats(r).length >= 12 ? 3 : seats(r).length >= 7 ? 2 : 1);
 
 function start(r) {
-  const n = r.players.length;
+  const n = seats(r).length;
   if (n < 4) fail('Ihr braucht mindestens 4 Spieler.');
   const wolves = wolfCount(r);
   const roles = [...Array(wolves).fill('Werwolf'), ...Object.keys(SPECIAL).filter(k => r.cfg[k]).map(k => SPECIAL[k])];
@@ -53,44 +55,55 @@ function start(r) {
   reset(r);
   while (roles.length < n) roles.push('Dorfbewohner');
   for (let i = roles.length - 1; i > 0; i--) { const j = rand(i + 1); [roles[i], roles[j]] = [roles[j], roles[i]]; }
-  r.players.forEach((p, i) => p.role = roles[i]);
+  seats(r).forEach((p, i) => p.role = roles[i]);
+  if (r.cfg.narrator) Object.assign(r.players[0], { role: 'Erzähler', alive: false });
   r.phase = 'rollen';
 }
 
 function beginNight(r) {
   r.night++;
   Object.assign(r, { victim: null, poisoned: null, wolfVotes: {}, news: [], votes: {}, tally: null, healed: null, burn: [] });
-  enter(r, r.night === 1 ? 'amor' : 'beschuetzer');
+  advance(r, r.night === 1 ? 'amor' : 'beschuetzer');
+}
+
+// Abgewählte Rollen werden übersprungen
+function present(r, phase) {
+  const inGame = role => r.players.some(p => p.role === role);
+  if (phase === 'amor' && !inGame('Amor')) phase = 'beschuetzer';
+  if (phase === 'beschuetzer' && !inGame('Beschützer')) { r.guarded = null; phase = 'woelfe'; }
+  if (phase === 'seherin' && !inGame('Seherin')) phase = 'hexe';
+  if (phase === 'hexe' && !inGame('Hexe')) phase = 'morgen';
+  return phase;
+}
+
+// Mit Erzähler schlafen alle, bis er das Zeichen gibt
+function advance(r, phase) {
+  phase = present(r, phase);
+  if (!r.cfg.narrator) return enter(r, phase);
+  clearTimeout(r.timer);
+  r.pending = phase; r.phase = 'schlaf';
 }
 
 function enter(r, phase) {
   clearTimeout(r.timer);
-  // Abgewählte Rollen werden ohne Pause übersprungen.
-  const inGame = role => r.players.some(p => p.role === role);
-  if (phase === 'amor' && !inGame('Amor')) return enter(r, 'beschuetzer');
-  if (phase === 'beschuetzer' && !inGame('Beschützer')) { r.guarded = null; return enter(r, 'woelfe'); }
-  if (phase === 'seherin' && !inGame('Seherin')) return enter(r, 'hexe');
-  if (phase === 'hexe' && !inGame('Hexe')) return morning(r);
+  if (phase === 'morgen') return morning(r);
   r.phase = phase;
   r.seerResult = null;
   const has = role => alive(r).some(p => p.role === role);
   let idle = false;
   if (phase === 'amor') idle = !has('Amor');
   if (phase === 'seherin') idle = !has('Seherin') || r.powerless;
-  if (phase === 'beschuetzer') { idle = !has('Beschützer') || r.powerless; if (idle) r.guarded = null; r.lastGuard = r.guarded; r.guarded = null; }
-  if (phase === 'hexe') {
-    idle = !has('Hexe') || r.powerless || !((r.potions.heal && r.victim) || r.potions.poison);
-  }
-  // Damit niemand merkt, dass eine Rolle tot ist, geht es erst nach einer Pause weiter.
-  if (idle) r.timer = setTimeout(() => next(r), PAUSE + rand(PAUSE / 2 + 1));
+  if (phase === 'beschuetzer') { idle = !has('Beschützer') || r.powerless; r.lastGuard = r.guarded; r.guarded = null; }
+  if (phase === 'hexe') idle = !has('Hexe') || r.powerless || !((r.potions.heal && r.victim) || r.potions.poison);
+  // Ohne Erzähler: kurze Pause, damit niemand merkt, dass eine Rolle tot ist
+  if (idle && !r.cfg.narrator) r.timer = setTimeout(() => next(r), PAUSE + rand(PAUSE / 2 + 1));
 }
 
 function next(r) {
-  if (r.phase === 'amor' && !r.lovers.length) return enter(r, 'beschuetzer');
+  if (r.phase === 'amor' && !r.lovers.length) return advance(r, 'beschuetzer');
   const i = NIGHT.indexOf(r.phase);
   if (i < 0) return;
-  if (i === NIGHT.length - 1) return morning(r);
-  enter(r, NIGHT[i + 1]);
+  advance(r, NIGHT[i + 1] || 'morgen');
 }
 
 function kill(r, id, cause, how) {
@@ -124,7 +137,7 @@ function finish(r, after) {
   checkWin(r);
   if (r.phase !== 'tag') return;
   r.voteAt = Date.now() + r.cfg.discuss * SEKUNDE;
-  r.timer = setTimeout(() => openVote(r), r.cfg.discuss * SEKUNDE);
+  if (!r.cfg.narrator) r.timer = setTimeout(() => openVote(r), r.cfg.discuss * SEKUNDE);
 }
 
 function morning(r) {
@@ -179,9 +192,11 @@ function act(r, me, b) {
   const partner = r.lovers.includes(me.id) ? r.lovers.find(x => x !== me.id) : null;
   switch (b.type) {
     case 'start': host(); if (r.phase !== 'lobby') fail('Die Runde läuft schon.'); return start(r);
+    case 'go': host(); if (r.phase !== 'schlaf') fail('Jetzt nicht möglich.'); return enter(r, r.pending);
     case 'settings': {
       host(); if (r.phase !== 'lobby') fail('Die Runde läuft schon.');
-      if (Number.isInteger(b.wolves)) r.cfg.wolves = Math.min(Math.max(b.wolves, 1), Math.max(maxWolves(r.players.length), 4));
+      if (typeof b.narrator === 'boolean') r.cfg.narrator = b.narrator;
+      if (Number.isInteger(b.wolves)) r.cfg.wolves = Math.min(Math.max(b.wolves, 1), Math.max(maxWolves(seats(r).length), 4));
       if ([30, 60, 120, 180].includes(b.discuss)) r.cfg.discuss = b.discuss;
       [...Object.keys(SPECIAL), 'showVoters', 'showRole'].forEach(k => { if (typeof b[k] === 'boolean') r.cfg[k] = b[k]; });
       return;
@@ -229,7 +244,7 @@ function act(r, me, b) {
     case 'wolf': {
       turn('woelfe', 'Werwolf');
       const t = target(r, b.id);
-      if (t.role === 'Werwolf' || t.id === partner) fail('Diese Person kannst du nicht wählen.');
+      if (t.role === 'Werwolf') fail('Diese Person kannst du nicht wählen.');
       r.wolfVotes[me.id] = t.id;
       const picks = alive(r).filter(p => p.role === 'Werwolf').map(p => r.wolfVotes[p.id]);
       if (picks.every(x => x && x === picks[0])) { r.victim = picks[0]; next(r); }
@@ -279,17 +294,25 @@ function act(r, me, b) {
 
 // Jeder Spieler bekommt nur das, was er wissen darf.
 function view(r, me) {
+  const narrator = r.cfg.narrator && r.players[0] === me;
+  // Tote und Erzähler sehen alle Rollen (der Jäger erst nach seinem Schuss)
+  const all = r.phase !== 'lobby' && (narrator || (!me.alive && me.id !== r.hunter));
   const partner = r.lovers.includes(me.id) ? byId(r, r.lovers.find(x => x !== me.id)) : null;
   const v = {
     code: r.code, phase: r.phase, night: r.night, news: r.news, winner: r.winner,
     host: r.players[0] === me,
-    cfg: { ...r.cfg, wolves: wolfCount(r), maxWolves: Math.max(maxWolves(r.players.length), 4) },
+    cfg: { ...r.cfg, wolves: wolfCount(r), maxWolves: Math.max(maxWolves(seats(r).length), 4) },
+    narrator, narratorName: r.cfg.narrator ? r.players[0].name : null,
     me: { id: me.id, name: me.name, role: me.role, alive: me.alive },
     partner: partner && { id: partner.id, name: partner.name },
-    players: r.players.map(p => ({ id: p.id, name: p.name, alive: p.alive,
-      role: r.phase === 'ende' || p === me || (!p.alive && r.cfg.showRole) || (me.role === 'Werwolf' && p.role === 'Werwolf') ? p.role : null }))
+    players: seats(r).map(p => ({ id: p.id, name: p.name, alive: p.alive,
+      role: r.phase === 'ende' || all || p === me || (!p.alive && r.cfg.showRole) || (me.role === 'Werwolf' && p.role === 'Werwolf') ? p.role : null }))
   };
   const ghost = !me.alive && !['lobby', 'ende', 'jaeger'].includes(r.phase);
+  if (narrator && r.phase !== 'lobby') {
+    Object.assign(v, { pending: r.phase === 'schlaf' ? r.pending : null, lovers: r.lovers, dead: r.dchat, chat: r.chat,
+      ghost: NIGHT.includes(r.phase) || r.phase === 'schlaf' ? { victim: r.victim, poisoned: r.poisoned, guarded: r.guarded } : null });
+  }
   if (r.phase === 'tag') v.secondsLeft = Math.max(0, Math.ceil((r.voteAt - Date.now()) / SEKUNDE));
   if (r.phase === 'ergebnis' || r.phase === 'ende') { v.tally = r.tally; v.burn = r.burn; }
   if (r.phase === 'jaeger') v.hunter = r.hunter;
@@ -301,7 +324,7 @@ function view(r, me) {
   if (r.phase === 'woelfe' && me.role === 'Werwolf' && me.alive) v.chat = r.chat;
   if (ghost) { // Tote lesen mit und sehen, wen es in der Nacht erwischt
     v.chat = r.chat;
-    if (NIGHT.includes(r.phase)) v.ghost = { victim: r.victim, poisoned: r.poisoned };
+    if (NIGHT.includes(r.phase) || r.phase === 'schlaf') v.ghost = { victim: r.victim, poisoned: r.poisoned, guarded: r.guarded };
   }
   if (!me.alive && r.phase !== 'lobby') v.dead = r.dchat;
   if (r.phase === 'seherin' && me.role === 'Seherin') v.seerResult = r.seerResult;
@@ -317,7 +340,7 @@ function handle(url, b) {
     let code;
     do code = Array.from({ length: 5 }, () => 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[rand(32)]).join('');
     while (rooms.has(code));
-    const r = { code, players: [], cfg: { wolves: null, amor: true, seherin: true, hexe: true, beschuetzer: false, jaeger: false, alter: false, suendenbock: false, buergermeister: false, discuss: 60, showVoters: false, showRole: true } };
+    const r = { code, players: [], cfg: { narrator: !!b.narrator, wolves: null, amor: true, seherin: true, hexe: true, beschuetzer: false, jaeger: false, alter: false, suendenbock: false, buergermeister: false, discuss: 60, showVoters: false, showRole: true } };
     reset(r);
     const p = newPlayer(r, b.name);
     rooms.set(code, r);
@@ -329,7 +352,7 @@ function handle(url, b) {
   r.used = Date.now();
   if (url === '/api/join') {
     if (r.phase !== 'lobby') fail('Die Runde läuft schon.');
-    if (r.players.length >= 18) fail('Der Raum ist voll.');
+    if (seats(r).length >= 18) fail('Der Raum ist voll.');
     return { code: r.code, token: newPlayer(r, b.name).token };
   }
   const me = r.players.find(p => p.token === b.token);
