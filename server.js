@@ -305,7 +305,9 @@ function view(r, me) {
   const narrator = r.cfg.narrator && r.players[0] === me;
   // Tote und Erzähler sehen alle Rollen (der Jäger erst nach seinem Schuss)
   const all = r.phase !== 'lobby' && (narrator || (!me.alive && me.id !== r.hunter));
-  const partner = r.lovers.includes(me.id) ? byId(r, r.lovers.find(x => x !== me.id)) : null;
+  // Das Herz erscheint erst, wenn die Verliebten geweckt wurden
+  const asleep = r.phase === 'amor' || (r.phase === 'schlaf' && ['amor', 'liebende'].includes(r.pending));
+  const partner = !asleep && r.lovers.includes(me.id) ? byId(r, r.lovers.find(x => x !== me.id)) : null;
   const v = {
     code: r.code, phase: r.phase, night: r.night, news: r.news, winner: r.winner,
     host: r.players[0] === me,
