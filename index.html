@@ -361,6 +361,25 @@
   .member .menu{position:absolute;top:38px;left:0;z-index:9;width:220px;padding:6px;border-radius:12px;border:2px solid #c79a3e;background:#100d20;box-shadow:0 10px 30px #000d}
   .pult .member .menu button{margin:3px 0;text-align:left;font-size:14px}
   #app:not(.two)>.card.lobby{max-width:1060px}
+  /* Sieger */
+  body[data-mood=dorf]{--a:#2f6fb5;--b:#a8dcff;--glow:#cdeaff}
+  body[data-mood=dorf] .star,body[data-mood=dorf] .eyes{display:none}
+  .cheer{position:fixed;inset:0;z-index:28;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:28px;padding:20px;text-align:center;cursor:pointer;animation:cheer 4s both}
+  .cheer .line{font:900 clamp(40px,8vw,100px)/1.15 Titel,Georgia,serif;animation:slam .7s cubic-bezier(.2,1.6,.4,1) both}
+  .medal.huge{width:170px;height:170px;animation:slam .7s both}
+  .cheer.wolf{background:radial-gradient(circle,#b3101ff5,#2a0206fa);color:#ffe3c2}
+  .cheer.liebe{background:radial-gradient(circle,#ff5fb0f5,#8a0f55fa);color:#fff}
+  .cheer.dorf{background:radial-gradient(circle,#e4f5fff8,#6db8f0fa);color:#0d2f55}
+  .cheer.niemand{background:radial-gradient(circle,#4a4658f5,#0d0b14fa);color:#eee}
+  .cheer:not(.dorf) .line{text-shadow:0 5px 0 #0007,0 0 40px #0008}
+  @keyframes cheer{0%{opacity:0}8%,85%{opacity:1}100%{opacity:0}}
+  @keyframes slam{from{transform:scale(2.4);opacity:0}}
+  .plaque{display:flex;align-items:center;gap:16px;margin:8px 0 14px;padding:16px;border-radius:16px;border:2px solid #fff6;font:900 22px/1.3 Titel,Georgia,serif}
+  .plaque.wolf{background:linear-gradient(120deg,#a80f20,#4a0510);color:#ffe3c2;box-shadow:0 0 28px #ff2a3f99}
+  .plaque.liebe{background:linear-gradient(120deg,#e0408f,#8a0f55);color:#fff;box-shadow:0 0 28px #ff5fb099}
+  .plaque.dorf{background:linear-gradient(120deg,#d8f0ff,#7cc2f5);color:#0d2f55;box-shadow:0 0 28px #9fd8ff99}
+  .plaque.niemand{background:#2b2838;color:#eee}
+  .scroll blockquote{white-space:pre-line}
   /* Erzählerpult */
   .sigil{display:inline-flex}.sigil svg{width:100%;height:100%}
   .medal{display:inline-flex;flex:none;align-items:center;justify-content:center;width:46px;height:46px;border-radius:50%;background:radial-gradient(circle at 40% 30%,var(--c),#0b0712 90%);background-position:center;color:#ffeab0;
@@ -425,7 +444,7 @@
 </head>
 <body data-mood="nacht">
 <div id="scene" aria-hidden="true"></div>
-<main><h1>WERWOLF</h1><div class="sub">Das Dorf schläft nie</div><div id="mine" hidden></div><div id="app"></div>
+<main><h1>WERWOLF</h1><div class="sub">Das Dorf schläft nie</div><div id="victory"></div><div id="mine" hidden></div><div id="app"></div>
 <aside id="chats"><div id="chat" class="card" hidden><h2 id="chatTitle">🐺 Rudel-Chat</h2><div class="log"></div>
 <form><input maxlength="200" placeholder="Nur die Werwölfe lesen das" autocomplete="off"><button class="main">Senden</button></form></div>
 <div id="ghosts" class="card" hidden><h2>👻 Chat der Toten</h2><div class="log"></div>
@@ -656,7 +675,7 @@ const SAY = {
  "amorZu": "Deine Pfeile haben ihr Ziel gefunden. Schließe deine Augen.",
  "seherin": "Seherin, öffne deine Augen! Wähle einen Bewohner aus und finde heraus, welche Rolle sich hinter seinem Gesicht versteckt.",
  "seherinZu": "Du hast die Wahrheit erfahren. Schließe deine Augen.",
- "hexe": "Hexe, öffne deine Augen! [NAME] wurde diese Nacht angegriffen. Möchtest du ihn retten oder deinen Gifttrank einsetzen?",
+ "hexe": "Hexe, öffne deine Augen! Die Werwölfe haben in dieser Nacht ihr Opfer ausgesucht. Möchtest du dieses Opfer mit deinem Heiltrank retten? Oder möchtest du jemanden mit deinem Gifttrank töten?",
  "hexeZu": "Deine Entscheidung steht fest. Schließe deine Augen.",
  "beschuetzer": "Beschützer, öffne deine Augen! Wähle einen Bewohner aus, den du diese Nacht vor den Werwölfen beschützen möchtest.",
  "beschuetzerZu": "Dein Schutz ist gewählt. Schließe deine Augen.",
@@ -1113,8 +1132,6 @@ function storyPicker(list, chosen, choose) {
 const nameOf = id => (S.players.find(p => p.id === id) || {}).name;
 // Ansage mit eingesetztem Namen
 function line(key) {
-  if (key === 'hexe') return S.witchVictim ? SAY.hexe.replace('[NAME]', nameOf(S.witchVictim))
-    : 'Hexe, öffne deine Augen! Diese Nacht wurde niemand angegriffen. Möchtest du deinen Gifttrank einsetzen?';
   if (key === 'ergebnis') return S.burn && S.burn.length ? SAY.ergebnis.replaceAll('[NAME]', S.burn.map(nameOf).join(' und '))
     : 'Die Stimmen sind ausgezählt. Niemand wird zum Lagerfeuer geführt.';
   return SAY[key];
@@ -1162,7 +1179,7 @@ function narratorView() {
     el('div', '', { className: 'clock', id: 'clock' }), go('Abstimmung starten', 'voteStart', 'wahl', 'Die Diskussion beenden'));
   else if (S.phase === 'abstimmung') c.append(scroll(SAY.abstimmung), el('div', 'Abgestimmt: ' + S.voteCount, { className: 'count' }),
     go('Abstimmung beenden', 'voteEnd', 'wahl', 'Stimmen auszählen'));
-  else if (S.phase === 'ergebnis') c.append(scroll(line('ergebnis')), ...S.news.map(text),
+  else if (S.phase === 'ergebnis') c.append(scroll([line('ergebnis'), ...S.news].join('\n\n')),
     S.tally && S.cfg.showVoters ? voteStage() : '', go('Die Nacht beginnen', 'night', 'mond', 'Das Dorf schläft ein'));
   else if (S.phase === 'ende') {
     const won = /Werwölfe/.test(S.winner) ? 'wolf' : /Dorf/.test(S.winner) ? 'dorf' : /Liebespaar/.test(S.winner) ? 'liebe' : 'niemand';
@@ -1170,7 +1187,7 @@ function narratorView() {
     const tabs = el('div', '', { className: 'calls' });
     [['dorf', 'Dorfbewohner', 'Dorf'], ['wolf', 'Werwolf', 'Werwölfe'], ['liebe', 'liebe', 'Verliebte']].forEach(([k, icon, label]) =>
       tabs.append(fancy('tilebtn' + (kind === k ? ' on' : ''), [label], () => { endKind = k; ending = null; built = ''; render(); }, medal(icon))));
-    c.append(el('div', S.winner, { className: 'winner' }), ...S.news.map(text), section('feder', 'Siegergruppe und Ende wählen'), tabs,
+    c.append(plaque(), scroll(S.news.join('\n\n')), section('feder', 'Siegergruppe und Ende wählen'), tabs,
       storyPicker(ENDINGS[kind], ending, i => ending = i), go('Neue Runde', 'again', 'sonne', 'Zurück zur Lobby'));
   } else if (S.phase === 'jaeger') c.append(scroll(SAY.jaeger), btn('Schuss überspringen', () => act('skip')));
   else c.append(el('h2', TITLES[S.phase].replace(/^\S+ /, '')), text('Warte, bis die Aktion erledigt ist. Ist die Rolle tot oder passiert nichts, tippe auf „Weiter“.'),
@@ -1210,11 +1227,11 @@ function actionCard() {
       S.host ? btn('Diskussion beenden', () => act('voteStart')) : null)];
   }
   if (S.phase === 'ergebnis' || S.phase === 'ende') {
-    const title = S.phase === 'ende' ? '🏆 ' + S.winner : 'Das Dorf hat entschieden';
+    const title = S.phase === 'ende' ? '' : 'Das Dorf hat entschieden';
     const next = S.phase === 'ergebnis' ? hostBtn('Nächste Nacht', 'night') : S.host ? btn('Neue Runde', () => act('again'), 'main') : null;
     const stage = showVotes ? voteStage() : null;
     if (S.phase === 'ergebnis') return [village(title, stage, ...news(), stage ? null : board({ note: counts }), next)];
-    return [village(title, stage, ...news(), text('Das waren alle Rollen:'), board({ note: p => p.role }), next)];
+    return [village(title, plaque(), stage, ...news(), text('Das waren alle Rollen:'), board({ note: p => p.role }), next)];
   }
   if (S.phase === 'abstimmung') {
     return [village('🗳️ Abstimmung', ...news(), text(`${S.voteCount} von ${living.length} haben abgestimmt.`),
@@ -1377,6 +1394,33 @@ const banner = document.getElementById('banner');
 const NEWS = { schlaf: ['🌙', 'Alle schlafen'], amor: ['💘', 'Amor erwacht'], liebende: ['💞', 'Die Verliebten erwachen'],
   beschuetzer: ['🛡️', 'Der Beschützer erwacht'], woelfe: ['🐺', 'Die Werwölfe erwachen'], seherin: ['🔮', 'Die Seherin erwacht'],
   hexe: ['🧪', 'Die Hexe erwacht'], tag: ['☀️', 'Das Dorf erwacht'], abstimmung: ['🗳️', 'Die Abstimmung beginnt'], jaeger: ['🏹', 'Der Jäger schießt'] };
+const WIN = {
+  wolf: { line: 'Die Werwölfe haben gewonnen!', icon: 'woelfe', mood: 'blut' },
+  liebe: { line: 'Die Verliebten haben gewonnen!', icon: 'liebe', mood: 'love' },
+  dorf: { line: 'Das Dorf hat gewonnen!', icon: 'Dorfbewohner', mood: 'dorf' },
+  niemand: { line: 'Niemand hat überlebt.', icon: 'mond', mood: 'nacht' }
+};
+const winKind = () => /Werwölfe/.test(S.winner) ? 'wolf' : /Dorf/.test(S.winner) ? 'dorf' : /Liebespaar/.test(S.winner) ? 'liebe' : 'niemand';
+// Schild, das nach der Einblendung stehen bleibt
+function plaque() {
+  const k = winKind(), box = el('div', '', { className: 'plaque ' + k });
+  box.append(medal(WIN[k].icon, 'big'), el('b', WIN[k].line));
+  return box;
+}
+// Einmal groß in der Mitte, sobald keine Feuer- oder Morgenszene mehr läuft
+let cheered = false;
+function victory() {
+  const box = document.getElementById('victory');
+  if (!S || S.phase !== 'ende') { cheered = false; box.replaceChildren(); return; }
+  if (cheered || !pyre.hidden) return;
+  cheered = true;
+  const k = winKind(), shout = el('div', '', { className: 'cheer ' + k });
+  shout.append(medal(WIN[k].icon, 'huge'), el('div', WIN[k].line, { className: 'line' }));
+  shout.onclick = () => box.replaceChildren();
+  box.replaceChildren(shout);
+  setTimeout(() => shout.remove(), 4000);
+}
+
 function announce() {
   // nach der Abstimmung nur einmal: "Die Abstimmung ist beendet"
   const n = voteShown() ? (pyreKey === sceneKey() ? null : ['🗳️', 'Die Abstimmung ist beendet'])
@@ -1404,6 +1448,7 @@ function closePyre() {
   pyreTimers.forEach(clearTimeout); pyreTimers = []; pyreWaiting = false;
   if (fire) fire.stop(); fire = null;
   pyre.hidden = true; pyre.className = ''; pyre.replaceChildren();
+  setTimeout(victory);
 }
 function pyreSync() {
   const key = sceneKey();
@@ -1506,7 +1551,7 @@ function ignite() {
     pyreDone = true;
     pyre.querySelector('h2').textContent = S.burn.map(id => S.players.find(p => p.id === id).name).join(' und ') + ' ist raus.';
   });
-  later(S.narrator ? 25000 : 12000, closePyre);
+  later(S.phase === 'ende' ? 8000 : S.narrator ? 25000 : 12000, closePyre);
 }
 pyre.onclick = () => { if (pyreDone) closePyre(); };
 
@@ -1603,11 +1648,12 @@ function update(data) {
     if (S.phase === 'lobby') { intro = ending = endKind = null; revealed = false; flipped = false; }
     if (S.phase === 'rollen') ending = endKind = null;
     document.body.dataset.mood = { tag: 'tag', abstimmung: 'vote', ergebnis: 'vote', liebende: 'love', amor: 'love' }[S.phase] || 'nacht';
-    if (S.phase === 'ende') document.body.dataset.mood = /Werwölfe/.test(S.winner) ? 'blut' : /Liebespaar/.test(S.winner) ? 'love' : /Dorf/.test(S.winner) ? 'tag' : 'nacht';
+    if (S.phase === 'ende') document.body.dataset.mood = WIN[winKind()].mood;
     app.classList.add('new'); setTimeout(() => app.classList.remove('new'), 1100);
   }
   pyreSync();
   render();
+  victory();
 }
 
 // Berge, Tannenwald und See. Der Himmel bleibt durchsichtig, damit die Farben wechseln.

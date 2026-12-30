@@ -109,13 +109,31 @@ function next(r) {
   advance(r, NIGHT[i + 1] || 'morgen');
 }
 
-function kill(r, id, cause) {
+// Vorlesetexte für die Toten, ohne zu verraten, wer in der Nacht dahintersteckt
+const pick = list => list[rand(list.length)];
+const AS = { Werwolf: 'ein Werwolf', Amor: 'Amor', Seherin: 'die Seherin', Hexe: 'die Hexe', 'Beschützer': 'der Beschützer',
+  'Jäger': 'der Jäger', 'Alter Mann': 'der Alte Mann', 'Sündenbock': 'der Sündenbock', 'Bürgermeister': 'der Bürgermeister', Dorfbewohner: 'ein Dorfbewohner' };
+const TEXTE = {
+  nacht: [n => `Eine Tür bleibt heute Morgen verschlossen. Als die anderen sie aufbrechen, ist es still im Haus: ${n} hat die Nacht nicht überlebt.`,
+    n => `Auf dem Dorfplatz fehlt jemand. Nach langem Suchen findet ihr ${n} leblos am Waldrand.`,
+    n => `Ein Schrei reißt das Dorf aus dem Morgen. ${n} wird nie wieder die Augen öffnen.`],
+  auch: [n => `Doch das ist noch nicht alles. Auch ${n} hat diese Nacht nicht überlebt.`,
+    n => `Und nur ein paar Häuser weiter wartet der nächste Schrecken: Auch ${n} ist tot.`],
+  dorf: [n => `Das Dorf hat ${n} verbannt. Niemand sagt ein Wort, während die letzte Glut verglimmt.`],
+  bock: [n => `Die Stimmen standen gleich, und einer muss dafür büßen: ${n}, der Sündenbock, geht ins Feuer.`],
+  jaeger: [n => `Mit letzter Kraft spannt der Jäger seinen Bogen. Der Pfeil fliegt durch die Luft und trifft ${n}.`],
+  liebe: [(n, p) => `Doch ${n} und ${p} waren ein Liebespaar. Als ${n} vom Tod von ${p} erfährt, zerbricht ein Herz. ${n} will nicht allein weiterleben und folgt der großen Liebe in den Tod.`,
+    (n, p) => `Da sinkt ${n} weinend auf die Knie. Niemand wusste, wie sehr ${n} an ${p} hing. Ohne die große Liebe hört auch dieses Herz auf zu schlagen.`]
+};
+
+function kill(r, id, cause, partner) {
   const p = byId(r, id);
   if (!p || !p.alive) return;
   p.alive = false;
-  r.news.push(`${p.name} ${cause}.` + (r.cfg.showRole ? ` Die Rolle war: ${p.role}.` : ''));
+  const kind = cause === 'nacht' && r.news.length ? 'auch' : cause;
+  r.news.push(pick(TEXTE[kind])(p.name, partner) + (r.cfg.showRole ? ` ${p.name} war ${AS[p.role]}.` : ''));
   if (p.role === 'Jäger') r.hunter = p.id;
-  if (r.lovers.includes(id)) kill(r, r.lovers.find(x => x !== id), 'stirbt aus Liebeskummer mit');
+  if (r.lovers.includes(id)) kill(r, r.lovers.find(x => x !== id), 'liebe', p.name);
 }
 
 function checkWin(r) {
@@ -149,9 +167,9 @@ function morning(r) {
   const old = victim && byId(r, victim).role === 'Alter Mann';
   if (old && !r.oldHit) { r.oldHit = true; victim = null; }
   // Gift zuerst, damit es beim Alten Mann nicht untergeht
-  if (r.poisoned) kill(r, r.poisoned, 'ist in dieser Nacht gestorben', 'hexe');
-  if (victim) kill(r, victim, 'ist in dieser Nacht gestorben', 'wolf');
-  if (!r.news.length) r.news.push('In dieser Nacht ist niemand gestorben.');
+  if (r.poisoned) kill(r, r.poisoned, 'nacht');
+  if (victim) kill(r, victim, 'nacht');
+  if (!r.news.length) r.news.push('Alle Türen öffnen sich, eine nach der anderen. Ein Glück: In dieser Nacht ist niemand gestorben.');
   r.deaths = before.filter(p => !p.alive).map(p => p.id);
   finish(r, 'tag');
 }
@@ -174,9 +192,9 @@ function endVote(r) {
   // Der Sündenbock scheidet bei einer Abstimmung nur aus, wenn er an einem Unentschieden beteiligt ist
   const goat = top.length > 1 && top.map(id => byId(r, id)).find(p => p.role === 'Sündenbock');
   // Ins Feuer kommt nur die rausgewählte Karte, wer sonst noch stirbt, wird einfach grau
-  if (top.length === 1 && byId(r, top[0]).role !== 'Sündenbock') { r.burn = [top[0]]; kill(r, top[0], 'wurde vom Dorf rausgewählt', 'dorf'); }
-  else if (goat) { r.burn = [goat.id]; kill(r, goat.id, 'scheidet als Sündenbock aus, weil es unentschieden war', 'dorf'); }
-  else r.news.push('Kein Urteil: Niemand wird rausgewählt.');
+  if (top.length === 1 && byId(r, top[0]).role !== 'Sündenbock') { r.burn = [top[0]]; kill(r, top[0], 'dorf'); }
+  else if (goat) { r.burn = [goat.id]; kill(r, goat.id, 'bock'); }
+  else r.news.push('Lange sehen sich die Dorfbewohner an, doch sie werden sich nicht einig. Heute wird niemand ins Feuer geführt.');
   finish(r, 'ergebnis');
 }
 
@@ -238,7 +256,7 @@ function act(r, me, b) {
       if (r.phase !== 'jaeger' || r.hunter !== me.id) fail('Du bist gerade nicht dran.');
       const t = target(r, b.id);
       r.hunter = null;
-      kill(r, t.id, 'wurde vom Jäger mitgenommen', 'jaeger');
+      kill(r, t.id, 'jaeger');
       return finish(r, r.after);
     }
     case 'again': lead(); return reset(r);
@@ -331,11 +349,12 @@ function view(r, me) {
     Object.assign(v, { pending: r.phase === 'schlaf' ? r.pending : null, lovers: r.lovers, dead: r.dchat, chat: r.chat,
       ghost: NIGHT.includes(r.phase) || r.phase === 'schlaf' ? { victim: r.victim, poisoned: r.poisoned, guarded: r.guarded } : null });
   }
+  if (r.phase === 'ende') v.lovers = r.lovers; // am Ende sieht jeder, wer verliebt war
   if (r.phase === 'rollen') {
     v.ready = r.ready.includes(me.id);
     if (v.host) v.readyIds = r.ready;
   }
-  if (narrator) Object.assign(v, { last: r.last, witchVictim: r.victim || r.healed });
+  if (narrator) v.last = r.last;
   if (r.phase === 'tag') v.secondsLeft = Math.max(0, Math.ceil((r.voteAt - Date.now()) / SEKUNDE));
   if (r.tally && ['ergebnis', 'ende', 'jaeger'].includes(r.phase)) Object.assign(v, { tally: r.tally, burn: r.burn, burned: r.burned });
   if (r.phase === 'jaeger') v.hunter = r.hunter;
