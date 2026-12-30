@@ -322,7 +322,6 @@
   .card.pult.lobby .codehead h2{font-size:30px;letter-spacing:4px;color:#ffe29a;text-shadow:0 0 18px #ffb00088}
   .codehead button.copy{border:1px solid #c79a3e;border-radius:30px}
   .people{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:10px 0 4px;padding-bottom:12px;border-bottom:1px solid #c79a3e55}
-  .people span{padding:4px 12px;border-radius:30px;background:#0009;border:1px solid #c79a3e66;font-size:14px}
   .stepper.wolves{gap:12px;margin:0 0 12px;padding:10px 14px;border-radius:16px;border:1px solid #ff4a5e88;background:linear-gradient(90deg,#6d0d20,#1d0a18)}
   .stepper.wolves b{font:900 19px Titel,Georgia,serif}
   button.round{display:flex;align-items:center;justify-content:center;flex:none;width:46px;height:46px;padding:0;margin:0;border-radius:50%;border:2px solid #c79a3e;background:#0b0816;color:#ffe29a;font:900 18px Titel,Georgia,serif}
@@ -349,6 +348,19 @@
     .card.lobby>.codehead,.card.lobby>.people{grid-column:1/-1}
     #app:not(.two)>.card.start{max-width:760px}
   }
+  .people{display:block}
+  .people .section{margin-top:0}
+  .members{display:flex;flex-wrap:wrap;gap:12px;margin-top:10px}
+  .member{position:relative;display:flex;flex-direction:column;align-items:center;gap:6px;width:112px;padding:14px 6px 10px;border-radius:14px;border:1px solid #c79a3e88;background:linear-gradient(#2a2250,#130f28)}
+  .member.tells{border-color:#b79cff;box-shadow:0 0 16px #8d6bff88}
+  .member.open{z-index:8}
+  .member b{max-width:100%;overflow-wrap:anywhere;text-align:center;font-size:14px}
+  .member .tag{padding:2px 8px;border-radius:20px;background:#ffd76a;color:#201300;font-weight:700;font-size:11px}
+  .member .tag.violet{background:#7b4fd0;color:#fff}
+  .pult .member button.dots{position:absolute;top:4px;right:4px;width:30px;height:30px;margin:0;padding:0;border-radius:50%;background:#000a;border:1px solid #c79a3e;color:#ffe29a;font-size:18px;line-height:1}
+  .member .menu{position:absolute;top:38px;left:0;z-index:9;width:220px;padding:6px;border-radius:12px;border:2px solid #c79a3e;background:#100d20;box-shadow:0 10px 30px #000d}
+  .pult .member .menu button{margin:3px 0;text-align:left;font-size:14px}
+  #app:not(.two)>.card.lobby{max-width:1060px}
   /* Erzählerpult */
   .sigil{display:inline-flex}.sigil svg{width:100%;height:100%}
   .medal{display:inline-flex;flex:none;align-items:center;justify-content:center;width:46px;height:46px;border-radius:50%;background:radial-gradient(circle at 40% 30%,var(--c),#0b0712 90%);background-position:center;color:#ffeab0;
@@ -516,6 +528,29 @@ function discussPicker(value) {
   return label;
 }
 
+let menuFor = null;
+function member(p) {
+  const box = el('div', '', { className: 'member' + (p.narrator ? ' tells' : '') + (menuFor === p.id ? ' open' : '') });
+  const face = el('div', '', { className: 'pic' });
+  face.append(medal(p.narrator ? 'feder' : 'mond', 'big'));
+  box.append(face, el('b', p.name + (p.id === S.me.id ? ' (du)' : '')));
+  if (p.host) box.append(el('small', '👑 Spielleiter', { className: 'tag' }));
+  if (p.narrator) box.append(el('small', 'Erzähler', { className: 'tag violet' }));
+  if (!S.host) return box;
+  const toggle = () => { menuFor = menuFor === p.id ? null : p.id; built = ''; render(); };
+  const choose = data => () => { menuFor = null; act(data.type, data).then(() => { built = ''; render(); }); };
+  box.append(el('button', '⋮', { className: 'dots', title: 'Aufgaben für ' + p.name, onclick: toggle }));
+  box.oncontextmenu = e => { e.preventDefault(); toggle(); };
+  if (menuFor === p.id) {
+    const menu = el('div', '', { className: 'menu' });
+    if (!p.host) menu.append(btn('👑 Zum Spielleiter machen', choose({ type: 'setHost', id: p.id })));
+    menu.append(p.narrator ? btn('Erzähler absetzen', choose({ type: 'setNarrator', id: null }))
+      : btn('🎙️ Zum Erzähler machen', choose({ type: 'setNarrator', id: p.id })));
+    box.append(menu);
+  }
+  return box;
+}
+
 function lobby() {
   const c = S.cfg, n = S.players.length;
   const SPECIAL = [['amor', 'Amor'], ['seherin', 'Seherin'], ['hexe', 'Hexe'], ['beschuetzer', 'Beschützer'],
@@ -531,8 +566,13 @@ function lobby() {
   }, 'copy');
   const head = el('div', '', { className: 'codehead' });
   head.append(el('h2', 'Raum ' + S.code), copy);
+  // Wer da ist; der Spielleiter verteilt hier die Aufgaben
   const people = el('div', '', { className: 'people' });
-  people.append(el('b', `${n} am Tisch`), ...S.players.map(p => el('span', p.name)));
+  people.append(section('wahl', `Am Tisch: ${n} Spieler${c.narrator ? ' und 1 Erzähler' : ''}`));
+  if (S.host) people.append(el('small', 'Tippe bei jemandem auf ⋮ (oder Rechtsklick), um Spielleiter oder Erzähler zu wählen.'));
+  const list = el('div', '', { className: 'members' });
+  S.members.forEach(p => list.append(member(p)));
+  people.append(list);
 
   // Rollen als echte Karten
   const tile = (role, on, note, fn) => {
@@ -551,7 +591,7 @@ function lobby() {
     btn('+', () => change({ wolves: c.wolves + 1 }), 'round', !S.host || c.wolves >= c.maxWolves));
 
   const narrator = fancy('switch' + (c.narrator ? ' on' : ''), [c.narrator ? 'Erzähler: ' + (S.narratorName || '') : 'Kein Erzähler',
-    c.narrator ? 'spielt nicht mit' : 'alle spielen mit'], () => change({ narrator: !c.narrator }), medal('feder'));
+    c.narrator ? 'spielt nicht mit' : (S.host ? 'antippen: du erzählst' : 'alle spielen mit')], () => change({ narrator: !c.narrator }), medal('feder'));
   const voters = fancy('switch' + (c.showVoters ? ' on' : ''), ['Wer wen gewählt hat', c.showVoters ? 'sichtbar' : 'geheim'],
     () => change({ showVoters: !c.showVoters }), medal('wahl'));
   const shown = fancy('switch' + (c.showRole ? ' on' : ''), ['Rolle der Toten', c.showRole ? 'wird gezeigt' : 'bleibt geheim'],
@@ -1155,7 +1195,7 @@ function actionCard() {
   const counts = p => { const t = (S.tally || []).find(x => x.id === p.id); return t ? `${t.n} ${t.n === 1 ? 'Stimme' : 'Stimmen'}` : ''; };
   const showVotes = S.cfg.showVoters && S.tally && S.tally.length;
 
-  if (S.phase === 'lobby') return [lobby(), village('Am Tisch', board())];
+  if (S.phase === 'lobby') return [lobby()];
   if (S.phase === 'rollen') {
     let footer = text(S.narratorName ? 'Lausch dem Erzähler.' : 'Die Nacht beginnt, sobald alle fertig sind.');
     if (S.host) {
@@ -1313,7 +1353,7 @@ function render() {
   if (S.phase === 'lobby' || S.phase === 'rollen') seenOpen.clear();
   // Nur neu aufbauen, wenn sich wirklich etwas geändert hat, sonst würden Animationen neu starten
   const { chat: _a, dead: _b, secondsLeft, ...rest } = S;
-  const key = JSON.stringify([rest, picked, presetOpen, tool, peek]);
+  const key = JSON.stringify([rest, picked, presetOpen, tool, peek, menuFor]);
   if (key !== built) { built = key; app.replaceChildren(...actionCard()); arrange(); }
   renderMine();
   document.body.classList.toggle('ingame', !mineBox.hidden);
