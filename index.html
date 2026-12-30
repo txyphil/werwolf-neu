@@ -300,6 +300,55 @@
   .holder .front.art img,.flip.art .front img{box-shadow:0 4px 14px #000a}
   #mine .holder .heart{left:-4%;top:2%}
   @media (max-width:520px){.pulthead{gap:10px}.pulthead h2{font-size:20px;letter-spacing:1px}.pulthead .medal.big{width:48px;height:48px}}
+  /* Startseite und Lobby */
+  .field{font-size:18px;padding:14px 16px;border:2px solid #c79a3e88;border-radius:12px;background:#0b0918}
+  .field:focus{outline:0;border-color:#ffe29a;box-shadow:0 0 16px #ffbf3f77}
+  .field.code{text-align:center;text-transform:uppercase;letter-spacing:6px;font:900 22px Titel,Georgia,serif}
+  .field.code::placeholder{letter-spacing:1px;font-size:16px}
+  .fan{display:flex;justify-content:center;align-items:flex-end;height:190px;margin:6px 0 4px}
+  .fan img{width:110px;margin:0 -18px;border-radius:8px;box-shadow:0 8px 20px #000c;transform-origin:50% 100%}
+  .fan img:nth-child(1){transform:rotate(-16deg)}.fan img:nth-child(2){transform:rotate(-8deg) translateY(-6px)}
+  .fan img:nth-child(3){width:124px;z-index:1;transform:translateY(-12px)}
+  .fan img:nth-child(4){transform:rotate(8deg) translateY(-6px)}.fan img:nth-child(5){transform:rotate(16deg)}
+  @media (max-width:520px){.fan{height:150px}.fan img{width:78px;margin:0 -12px}.fan img:nth-child(3){width:90px}}
+  .card.start{overflow:hidden}
+  .ways{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:4px 26px}
+  .way{display:flex;flex-direction:column}
+  .way .go{margin-top:auto}
+  .check{gap:12px;padding:10px 12px;margin:0 0 8px;border:1px solid #c79a3e77;border-radius:14px;background:linear-gradient(90deg,#33285c,#171230)}
+  .check span:not(.medal):not(.sigil){flex:1}.check small{display:block;opacity:.75;font-size:12px}
+  .check input{flex:none}
+  button.go.violet{color:#fff;border-color:#b79cff;background:linear-gradient(120deg,#4a2f91,#7b4fd0);box-shadow:0 0 22px #8d6bff66,inset 0 -5px 0 #0004}
+  .card.pult.lobby .codehead h2{font-size:30px;letter-spacing:4px;color:#ffe29a;text-shadow:0 0 18px #ffb00088}
+  .codehead button.copy{border:1px solid #c79a3e;border-radius:30px}
+  .people{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:10px 0 4px;padding-bottom:12px;border-bottom:1px solid #c79a3e55}
+  .people span{padding:4px 12px;border-radius:30px;background:#0009;border:1px solid #c79a3e66;font-size:14px}
+  .stepper.wolves{gap:12px;margin:0 0 12px;padding:10px 14px;border-radius:16px;border:1px solid #ff4a5e88;background:linear-gradient(90deg,#6d0d20,#1d0a18)}
+  .stepper.wolves b{font:900 19px Titel,Georgia,serif}
+  button.round{display:flex;align-items:center;justify-content:center;flex:none;width:46px;height:46px;padding:0;margin:0;border-radius:50%;border:2px solid #c79a3e;background:#0b0816;color:#ffe29a;font:900 18px Titel,Georgia,serif}
+  .presets{display:flex;flex-wrap:wrap;gap:10px;justify-content:space-between}
+  .rolegrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(98px,1fr));gap:12px}
+  button.rolecard{display:flex;flex-direction:column;align-items:center;gap:3px;width:100%;margin:0;padding:6px 5px 8px;border:2px solid #ffffff18;border-radius:14px;background:#0c0a1a}
+  button.rolecard:disabled{opacity:1}
+  .rolecard img{width:100%;border-radius:8px;filter:grayscale(1) brightness(.45);transition:filter .3s}
+  .rolecard b{font-size:12px;line-height:1.2;opacity:.7;overflow-wrap:anywhere}
+  .rolecard small{font-size:11px;padding:2px 9px;border-radius:20px;background:#ffffff14;opacity:.75}
+  button.rolecard.on{outline:0;border-color:#ffd76a;background:linear-gradient(#0c0a1a,var(--c));box-shadow:0 0 18px #ffbf3f88}
+  .rolecard.on img{filter:none}.rolecard.on b{opacity:1}
+  .rolecard.on small{background:#ffd76a;color:#201300;font-weight:700;opacity:1}
+  button.switch{display:flex;align-items:center;gap:12px;width:100%;margin:0 0 8px;padding:10px 12px;text-align:left;border:1px solid #c79a3e66;border-radius:14px;background:linear-gradient(90deg,#2a2250,#130f28)}
+  button.switch.on{outline:0;border-color:#ffd76a;box-shadow:0 0 14px #ffbf3f66}
+  button.switch:disabled{opacity:.75}
+  .switch .label{flex:1}.switch .label b{display:block}.switch .label small{color:#ffe29a}
+  .pick{gap:12px;justify-content:flex-start;margin:0 0 8px;padding:8px 12px;border:1px solid #c79a3e66;border-radius:14px;background:linear-gradient(90deg,#2a2250,#130f28)}
+  .pick b{flex:1}.pick select{width:auto}
+  .warnline{color:#ff9aa6;font-weight:700}
+  @media (min-width:1000px){
+    #app.two:has(>.card.lobby){grid-template-columns:1fr;max-width:1060px;margin:0 auto}
+    .card.lobby{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(300px,1fr);column-gap:28px;align-items:start}
+    .card.lobby>.codehead,.card.lobby>.people{grid-column:1/-1}
+    #app:not(.two)>.card.start{max-width:760px}
+  }
   /* Erzählerpult */
   .sigil{display:inline-flex}.sigil svg{width:100%;height:100%}
   .medal{display:inline-flex;flex:none;align-items:center;justify-content:center;width:46px;height:46px;border-radius:50%;background:radial-gradient(circle at 40% 30%,var(--c),#0b0712 90%);background-position:center;color:#ffeab0;
@@ -429,19 +478,30 @@ const btn = (text, fn, cls, disabled) => el('button', text, { onclick: fn, class
 const text = t => el('p', t);
 
 function entry() {
-  const name = el('input', '', { placeholder: 'Dein Spielername', maxLength: 20 });
-  const code = el('input', '', { placeholder: 'Einladungscode', maxLength: 5 });
+  const name = el('input', '', { placeholder: 'Dein Spielername', maxLength: 20, className: 'field' });
+  const code = el('input', '', { placeholder: 'Einladungscode', maxLength: 5, className: 'field code' });
   const box = el('input', '', { type: 'checkbox' });
   const narratorRow = el('label', '', { className: 'check' });
-  narratorRow.append(box, ' 🎙️ Ich bin der Erzähler (spiele nicht mit)');
+  const words = el('span'); words.append(el('b', 'Ich bin der Erzähler'), el('small', 'Du spielst nicht mit, sondern leitest die Runde'));
+  narratorRow.append(medal('feder'), words, box);
   const go = url => run(async () => {
     session = null;
     session = await api(url, { name: name.value, code: code.value, narrator: box.checked });
     sessionStorage.setItem('werwolf', JSON.stringify(session));
     poll();
   });
-  app.replaceChildren(card('', name, narratorRow, btn('Neuen Raum erstellen', () => go('/api/create'), 'main')),
-    card('Oder beitreten', code, btn('Mit Code beitreten', () => go('/api/join'))));
+  const fan = el('div', '', { className: 'fan' });
+  ['Seherin', 'Hexe', 'Werwolf', 'Amor', 'Jäger'].forEach(r => fan.append(el('img', '', { src: CARD_IMG[r], alt: r })));
+  const host = el('div', '', { className: 'way' }), join = el('div', '', { className: 'way' });
+  host.append(section('mond', 'Neue Runde'), narratorRow,
+    fancy('go', ['Neuen Raum erstellen', 'Du bekommst einen Code für die anderen'], () => go('/api/create'), medal('mond', 'big')));
+  join.append(section('feder', 'Oder beitreten'), code,
+    fancy('go violet', ['Mit Code beitreten', 'Code vom Spielleiter eingeben'], () => go('/api/join'), medal('wahl', 'big')));
+  const ways = el('div', '', { className: 'ways' });
+  ways.append(host, join);
+  const c = card('', fan, section('feder', 'Wie heißt du?'), name, ways);
+  c.classList.add('pult', 'start');
+  app.replaceChildren(c);
 }
 
 const TITLES = { schlaf: '🌙 Alle schlafen', amor: '💘 Amor erwacht', liebende: '💞 Die Verliebten erwachen', woelfe: '🐺 Die Werwölfe erwachen',
@@ -449,48 +509,77 @@ const TITLES = { schlaf: '🌙 Alle schlafen', amor: '💘 Amor erwacht', lieben
   beschuetzer: '🛡️ Der Beschützer erwacht' };
 
 function discussPicker(value) {
-  const label = el('label', '⏱ Diskussionszeit', { className: 'pick' }), sel = el('select', '', { disabled: !S.host });
+  const label = el('label', '', { className: 'pick' }), sel = el('select', '', { disabled: !S.host });
   for (let m = 1; m <= 10; m++) sel.append(el('option', `${m} ${m === 1 ? 'Minute' : 'Minuten'}`, { value: m * 60, selected: value === m * 60 }));
   sel.onchange = () => act('settings', { discuss: Number(sel.value) });
-  label.append(sel);
+  label.append(medal('sonne'), el('b', 'Diskussionszeit'), sel);
   return label;
 }
 
 function lobby() {
   const c = S.cfg, n = S.players.length;
-  const SPECIAL = [['amor', '💘 Amor'], ['seherin', '🔮 Seherin'], ['hexe', '🧪 Hexe'], ['beschuetzer', '🛡️ Beschützer'],
-    ['jaeger', '🏹 Jäger'], ['alter', '👴 Alter Mann'], ['suendenbock', '🐐 Sündenbock'], ['buergermeister', '🎖️ Bürgermeister']];
+  const SPECIAL = [['amor', 'Amor'], ['seherin', 'Seherin'], ['hexe', 'Hexe'], ['beschuetzer', 'Beschützer'],
+    ['jaeger', 'Jäger'], ['alter', 'Alter Mann'], ['suendenbock', 'Sündenbock'], ['buergermeister', 'Bürgermeister']];
   const special = SPECIAL.filter(([k]) => c[k]).length;
   const villagers = n - c.wolves - special;
-  const toggle = (key, label) => btn(`${label}: ${c[key] ? 'dabei ✔' : 'nicht dabei'}`,
-    () => act('settings', { [key]: !c[key] }), c[key] ? 'on' : '', !S.host);
-  const row = el('div', '', { className: 'stepper' });
-  row.append(btn('−', () => act('settings', { wolves: c.wolves - 1 }), '', !S.host || c.wolves <= 1),
-    el('b', `🐺 Werwölfe: ${c.wolves}`),
-    btn('+', () => act('settings', { wolves: c.wolves + 1 }), '', !S.host || c.wolves >= c.maxWolves));
-  const copy = btn('📋 Code kopieren', async () => {
+  const change = data => act('settings', data);
+
+  // Kopf: Code und wer schon da ist
+  const copy = btn('Code kopieren', async () => {
     try { await navigator.clipboard.writeText(S.code); copy.textContent = '✔ Kopiert!'; }
     catch { copy.textContent = 'Bitte von Hand kopieren: ' + S.code; }
   }, 'copy');
   const head = el('div', '', { className: 'codehead' });
   head.append(el('h2', 'Raum ' + S.code), copy);
-  const presets = el('div');
+  const people = el('div', '', { className: 'people' });
+  people.append(el('b', `${n} am Tisch`), ...S.players.map(p => el('span', p.name)));
+
+  // Rollen als echte Karten
+  const tile = (role, on, note, fn) => {
+    const t = el('button', '', { className: 'rolecard' + (on ? ' on' : ''), disabled: !fn, onclick: fn });
+    t.style.setProperty('--c', ROLES[role].color);
+    t.append(el('img', '', { src: CARD_IMG[role], alt: role }), el('b', role), el('small', note));
+    return t;
+  };
+  const roles = el('div', '', { className: 'rolegrid' });
+  SPECIAL.forEach(([k, role]) => roles.append(tile(role, c[k], c[k] ? '✓ Dabei' : 'Nicht dabei', S.host ? () => change({ [k]: !c[k] }) : null)));
+  roles.append(tile('Dorfbewohner', villagers > 0, villagers >= 0 ? `${villagers}× im Spiel` : 'Zu viele Rollen', null));
+
+  const wolves = el('div', '', { className: 'stepper wolves' });
+  const who = el('b'); who.append(el('span', `Werwölfe: ${c.wolves}`));
+  wolves.append(medal('woelfe', 'big'), btn('−', () => change({ wolves: c.wolves - 1 }), 'round', !S.host || c.wolves <= 1), who,
+    btn('+', () => change({ wolves: c.wolves + 1 }), 'round', !S.host || c.wolves >= c.maxWolves));
+
+  const narrator = fancy('switch' + (c.narrator ? ' on' : ''), [c.narrator ? 'Erzähler: ' + (S.narratorName || '') : 'Kein Erzähler',
+    c.narrator ? 'spielt nicht mit' : 'alle spielen mit'], () => change({ narrator: !c.narrator }), medal('feder'));
+  const voters = fancy('switch' + (c.showVoters ? ' on' : ''), ['Wer wen gewählt hat', c.showVoters ? 'sichtbar' : 'geheim'],
+    () => change({ showVoters: !c.showVoters }), medal('wahl'));
+  const shown = fancy('switch' + (c.showRole ? ' on' : ''), ['Rolle der Toten', c.showRole ? 'wird gezeigt' : 'bleibt geheim'],
+    () => change({ showRole: !c.showRole }), medal('mond'));
+  [narrator, voters, shown].forEach(b => b.disabled = !S.host);
+
+  const left = el('div', '', { className: 'lobbyleft' }), right = el('div', '', { className: 'lobbyright' });
+  left.append(section('mond', 'Wölfe und Rollen'), wolves, roles);
   if (S.host) {
-    presets.append(btn(`📜 Vorlage wählen ${presetOpen ? '▲' : '▼'}`, () => { presetOpen = !presetOpen; render(); }));
-    if (presetOpen) [10, 11, 12, 13, 14, 15].forEach(size => presets.append(
-      btn(`Vorlage für ${size} Spieler`, () => { presetOpen = false; act('preset', { size }).then(render); }, 'item')));
+    const presets = el('div', '', { className: 'presets' });
+    [10, 11, 12, 13, 14, 15].forEach(size => {
+      const b = btn(String(size), () => act('preset', { size }).then(render), 'round');
+      b.title = `Vorlage für ${size} Spieler`;
+      presets.append(b);
+    });
+    right.append(section('feder', 'Vorlage für Spieler'), presets);
   }
-  return card('', head, text('Teile diesen Code mit den anderen. Ab 4 Spielern geht es los.'),
-    btn(`🎙️ Erzähler: ${c.narrator ? (S.narratorName || '') + ' (spielt nicht mit)' : 'keiner'}`,
-      () => act('settings', { narrator: !c.narrator }), c.narrator ? 'on' : '', !S.host),
-    presets,
-    row, ...SPECIAL.map(([k, label]) => toggle(k, label)),
-    el('h2', '⚙️ Regeln'),
-    discussPicker(c.discuss),
-    btn(`Wer wen gewählt hat: ${c.showVoters ? 'sichtbar' : 'geheim'}`, () => act('settings', { showVoters: !c.showVoters }), '', !S.host),
-    btn(`Rolle der Toten: ${c.showRole ? 'wird gezeigt' : 'bleibt geheim'}`, () => act('settings', { showRole: !c.showRole }), '', !S.host),
-    text(villagers >= 0 ? `Dorfbewohner: ${villagers}` : 'Zu viele Rollen für so wenige Spieler.'),
-    S.host ? btn('Runde starten', () => act('start'), 'main', n < 4 || villagers < 0) : text('Der Spielleiter stellt die Rollen ein.'));
+  right.append(section('wahl', 'Regeln'), narrator, discussPicker(c.discuss), voters, shown);
+  if (villagers < 0) right.append(el('p', 'Zu viele Rollen für so wenige Spieler.', { className: 'warnline' }));
+  if (S.host) {
+    const start = fancy('go', ['Runde starten', n < 4 ? 'Ab 4 Spielern geht es los' : `${n} Spieler sind bereit`], () => act('start'), medal('woelfe', 'big'));
+    start.disabled = n < 4 || villagers < 0;
+    right.append(start);
+  } else right.append(text('Der Spielleiter stellt die Rollen ein.'));
+
+  const box = card('', head, people, left, right);
+  box.classList.add('pult', 'lobby');
+  return box;
 }
 
 // Texte für den Erzähler
@@ -949,7 +1038,7 @@ function packBanner() {
 
 // Der Erzähler liest vor und gibt mit Knöpfen das Zeichen
 // ---------- Erzählerpult ----------
-let intro = null, ending = null, endKind = null, call = null, callPhase = '';
+let intro = null, ending = null, endKind = null;
 const sigil = k => { const s = el('span', '', { className: 'sigil' }); s.innerHTML = `<svg viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round">${SIG[k]}</svg>`; return s; };
 // Rundes Bild aus der Rollenkarte, sonst Wappen
 function medal(key, cls = '') {
@@ -1005,35 +1094,6 @@ function timeline() {
   });
   return bar;
 }
-// Alle Ansagen einzeln zum Antippen
-function callPanel() {
-  if (callPhase !== S.phase) { callPhase = S.phase; call = null; }
-  const c = S.cfg, box = el('div', '', { className: 'callbox' });
-  const say = key => { call = call === key ? null : key; built = ''; render(); };
-  const chip = (key, label) => btn(label, () => say(key), 'chip' + (call === key ? ' on' : ''));
-  const roles = [['woelfe', 'Werwölfe'], c.amor && S.night <= 1 && ['amor', 'Amor'], c.beschuetzer && ['beschuetzer', 'Beschützer'],
-    c.seherin && ['seherin', 'Seherin'], c.hexe && ['hexe', 'Hexe']].filter(Boolean);
-  box.append(section('feder', 'Rollen rufen'));
-  roles.forEach(([key, name]) => {
-    const row = el('div', '', { className: 'rolerow', style: `--c:${ROLES[ROLE_OF[key]].color}` });
-    row.append(medal(key), el('b', name), chip(key, 'Erwachen'), chip(key + 'Zu', 'Einschlafen'));
-    box.append(row);
-  });
-  if (S.phase === 'jaeger') {
-    const row = el('div', '', { className: 'rolerow', style: `--c:${ROLES['Jäger'].color}` });
-    row.append(medal('jaeger'), el('b', 'Jäger'), chip('jaeger', 'Scheidet aus'));
-    box.append(row);
-  }
-  box.append(section('mond', 'Dorf-Ansagen'));
-  const grid = el('div', '', { className: 'calls' });
-  [['schlaf', 'mond', 'Das Dorf schläft ein'], ['morgen', 'sonne', 'Das Dorf erwacht'],
-    c.amor && S.night <= 1 && ['liebende', 'liebe', 'Die Verliebten erwachen'], ['abstimmung', 'wahl', 'Die Abstimmung beginnt'],
-    S.tally && ['ergebnis', 'feuer', 'Das Ergebnis']].filter(Boolean).forEach(([key, icon, label]) =>
-    grid.append(fancy('tilebtn' + (call === key ? ' on' : ''), [label], () => say(key), medal(icon))));
-  box.append(grid);
-  if (call) box.append(scroll(line(call)));
-  return box;
-}
 function narratorView() {
   const c = card(''); c.classList.add('wide', 'pult');
   const go = (label, type, key, sub) => fancy('go', [label, sub], () => act(type), medal(key, 'big'));
@@ -1081,7 +1141,6 @@ function narratorView() {
       .filter(m => m[2]).forEach(([role, label, id]) => { const m = el('span'); m.append(medal(role), el('b', `${label}: ${nameOf(id)}`)); marks.append(m); });
     c.append(marks);
   }
-  if (S.phase !== 'ende') c.append(callPanel());
   c.append(board());
   return [c];
 }
