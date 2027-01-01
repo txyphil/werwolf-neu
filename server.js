@@ -6,21 +6,75 @@ const crypto = require('crypto');
 
 const PORT = process.env.PORT || 3000;
 const PAUSE = Number(process.env.PAUSE_MS || 7000); // Scheinpause, wenn eine Rolle tot ist
-const rooms = new Map();
 const SEKUNDE = Number(process.env.SEKUNDE_MS || 1000);
-const NIGHT = ['amor', 'liebende', 'beschuetzer', 'woelfe', 'seherin', 'hexe'];
-const SPECIAL = { amor: 'Amor', seherin: 'Seherin', hexe: 'Hexe', beschuetzer: 'Beschützer', jaeger: 'Jäger',
-  alter: 'Alter Mann', suendenbock: 'Sündenbock', buergermeister: 'Bürgermeister' };
+const rooms = new Map();
+
+// ---------- Rollen ----------
+const SPECIAL = {
+  amor: 'Amor', seherin: 'Seherin', hexe: 'Hexe', beschuetzer: 'Beschützer', jaeger: 'Jäger', alter: 'Alter Mann', suendenbock: 'Sündenbock',
+  fuchs: 'Fuchs', seele: 'Reine Seele', lehrerin: 'Lehrerin', schlossherr: 'Schlossherr',
+  weiss: 'Weißer Werwolf', schatten: 'Schattenwolf', wolfsseher: 'Wolfsseher', albtraum: 'Albtraumwolf', schamane: 'Schamanenwolf', schutzwolf: 'Schutzwolf', rache: 'Rachewolf',
+  jester: 'Jester', floete: 'Flötenspieler', wolfshund: 'Wolfshund', alchimist: 'Alchimist', falle: 'Fallensteller', illusion: 'Illusionist',
+  totengraeber: 'Totengräber', nachtwaechter: 'Nachtwächter', doppel: 'Doppelgänger', leser: 'Gedankenleser', wildkind: 'Wildes Kind'
+};
+const WOLF_KEYS = ['weiss', 'schatten', 'wolfsseher', 'albtraum', 'schamane', 'schutzwolf', 'rache'];
+const WOLF_ROLES = ['Werwolf', ...WOLF_KEYS.map(k => SPECIAL[k])];
+const OPTIONS = ['hauptmann', 'events', 'showVoters', 'showRole'];
 
 // Spielerzahl: [Werwölfe, Sonderrollen]; der Rest sind Dorfbewohner
 const BASE = ['amor', 'seherin', 'hexe', 'beschuetzer', 'jaeger'];
-const PRESETS = { 10: [2, BASE], 11: [3, BASE], 12: [3, [...BASE, 'alter']], 13: [3, [...BASE, 'alter', 'buergermeister']],
-  14: [4, [...BASE, 'alter', 'buergermeister']], 15: [4, Object.keys(SPECIAL)] };
+const PRESETS = { 10: [2, BASE], 11: [3, BASE], 12: [3, [...BASE, 'alter']], 13: [3, [...BASE, 'alter', 'fuchs']],
+  14: [4, [...BASE, 'alter', 'fuchs']], 15: [4, [...BASE, 'alter', 'fuchs', 'suendenbock']] };
+
+// ---------- Die Nacht, in Aufrufreihenfolge ----------
+const first = r => r.night === 1, even = r => r.night % 2 === 0, odd = r => r.night % 2 === 1;
+const step = (key, role, name, say, zu, more) => ({ key, role, name, say, zu, ...more });
+const STEPS = [
+  step('amor', 'Amor', 'Amor', 'Amor, öffne deine Augen! Wähle zwei Bewohner aus, die sich ineinander verlieben sollen.', 'Deine Pfeile haben ihr Ziel gefunden. Schließe deine Augen.', { when: first }),
+  step('liebende', 'Amor', 'Verliebte', 'Ihr zwei, öffnet eure Augen! Ihr seid von nun an verliebt. Egal, was passiert, eure Schicksale sind miteinander verbunden.', 'Schließt wieder eure Augen.', { when: r => first(r) && r.lovers.length === 2 }),
+  step('wildkind', 'Wildes Kind', 'Wildes Kind', 'Wildes Kind, öffne deine Augen! Wähle dein Vorbild.', 'Du hast dein Vorbild gewählt. Schließe deine Augen.', { when: first }),
+  step('doppel', 'Doppelgänger', 'Doppelgänger', 'Doppelgänger, öffne deine Augen! Wähle die Person, deren Leben du einmal weiterführen wirst.', 'Deine Wahl steht fest. Schließe deine Augen.', { when: first }),
+  step('wolfshund', 'Wolfshund', 'Wolfshund', 'Wolfshund, öffne deine Augen! Entscheide jetzt: Gehörst du zum Dorf oder zum Rudel?', 'Deine Entscheidung steht fest. Schließe deine Augen.', { when: first }),
+  step('illusionist', 'Illusionist', 'Illusionist', 'Illusionist, öffne deine Augen! Möchtest du in dieser Nacht zwei Bewohner vertauschen?', 'Das Trugbild steht. Schließe deine Augen.'),
+  step('alchimist', 'Alchimist', 'Alchimist', 'Alchimist, öffne deine Augen! Möchtest du deinen Trank benutzen und eine Fähigkeit für diese Nacht lähmen?', 'Stell deine Flasche weg. Schließe deine Augen.'),
+  step('beschuetzer', 'Beschützer', 'Beschützer', 'Beschützer, öffne deine Augen! Wähle einen Bewohner aus, den du diese Nacht vor den Werwölfen beschützen möchtest.', 'Dein Schutz ist gewählt. Schließe deine Augen.'),
+  step('falle', 'Fallensteller', 'Fallensteller', 'Fallensteller, öffne deine Augen! Möchtest du deine Falle aufstellen?', 'Die Spuren sind verwischt. Schließe deine Augen.'),
+  step('floete', 'Flötenspieler', 'Flötenspieler', 'Flötenspieler, öffne deine Augen! Spiel dein Lied und verzaubere zwei Bewohner.', 'Die Melodie verklingt. Schließe deine Augen.'),
+  step('woelfe', 'Werwolf', 'Werwölfe', 'Werwölfe, öffnet eure Augen! Sucht euch gemeinsam ein Opfer aus, das ihr diese Nacht angreifen wollt.', 'Euer Opfer steht fest. Schließt wieder eure Augen.', { when: () => true }),
+  step('weiss', 'Weißer Werwolf', 'Weißer Werwolf', 'Weißer Werwolf, öffne deine Augen! Möchtest du einen aus dem eigenen Rudel reißen?', 'Schließe deine Augen.', { when: even }),
+  step('schutzwolf', 'Schutzwolf', 'Schutzwolf', 'Schutzwolf, öffne deine Augen! Welchen Wolf beschützt du heute Nacht?', 'Schließe deine Augen.'),
+  step('albtraum', 'Albtraumwolf', 'Albtraumwolf', 'Albtraumwolf, öffne deine Augen! Wem schickst du einen Albtraum?', 'Schließe deine Augen.'),
+  step('schamane', 'Schamanenwolf', 'Schamanenwolf', 'Schamanenwolf, öffne deine Augen! Wen zeichnest du mit dem Mal des Wolfes?', 'Schließe deine Augen.', { when: odd }),
+  step('wolfsseher', 'Wolfsseher', 'Wolfsseher', 'Wolfsseher, öffne deine Augen! Wessen Rolle willst du erfahren?', 'Schließe deine Augen.'),
+  step('seherin', 'Seherin', 'Seherin', 'Seherin, öffne deine Augen! Wähle einen Bewohner aus und finde heraus, welche Rolle sich hinter seinem Gesicht versteckt.', 'Du hast die Wahrheit erfahren. Schließe deine Augen.'),
+  step('fuchs', 'Fuchs', 'Fuchs', 'Fuchs, öffne deine Augen! Schnüffle an einem Bewohner und seinen beiden Nachbarn.', 'Deine Nase hat gesprochen. Schließe deine Augen.'),
+  step('totengraeber', 'Totengräber', 'Totengräber', 'Totengräber, öffne deine Augen! Welches Grab willst du öffnen?', 'Schütte das Grab wieder zu. Schließe deine Augen.', { when: even }),
+  step('hexe', 'Hexe', 'Hexe', 'Hexe, öffne deine Augen! Die Werwölfe haben in dieser Nacht ihr Opfer ausgesucht. Möchtest du dieses Opfer mit deinem Heiltrank retten? Oder möchtest du jemanden mit deinem Gifttrank töten?', 'Deine Entscheidung steht fest. Schließe deine Augen.'),
+  step('nachtwaechter', 'Nachtwächter', 'Nachtwächter', 'Nachtwächter, öffne deine Augen! Bei wem schaust du nach, ob er wach war?', 'Lösch deine Laterne. Schließe deine Augen.'),
+];
+const STEP = Object.fromEntries(STEPS.map(s => [s.key, s]));
+const NIGHT = STEPS.map(s => s.key);
+const present = (r, s) => (s.when ? s.when(r) : true) && (s.key === 'woelfe' || s.key === 'liebende' || r.players.some(p => p.startRole === s.role || p.role === s.role));
+
+// ---------- Ereigniskarten (40 % neutral, 30 % Dorf, 30 % Wölfe) ----------
+const EVENTS = [
+  { key: 'normal', title: 'Ein ganz normaler Tag', weight: 24, text: 'Es passiert nichts. Die normalen Regeln gelten.' },
+  { key: 'gestaendnis', title: 'Geständnis', weight: 8, text: '{n} muss die eigene Rollenkarte offenlegen.' },
+  { key: 'geisterstimme', title: 'Geisterstimme', weight: 8, text: '{n} ist tot und darf heute trotzdem mit abstimmen.' },
+  { key: 'vertrauensperson', title: 'Vertrauensperson', weight: 24, text: 'Jeder nennt jemanden, dem er vertraut. Wer am häufigsten genannt wird, ist heute vor der Hinrichtung geschützt.' },
+  { key: 'auferstehung', title: 'Auferstehung', weight: 6, text: '{n} kehrt aus dem Reich der Toten zurück.' },
+  { key: 'seuche', title: 'Seuche', weight: 12, text: '{n} ist krank und verliert heute das Stimmrecht.' },
+  { key: 'amnesie', title: 'Amnesie', weight: 12, text: 'Jemand im Dorf vergisst für immer die eigene Sonderfähigkeit.' },
+  { key: 'blutmond', title: 'Blutmond', weight: 6, text: 'Der Mond färbt sich rot. In der nächsten Nacht dürfen die Werwölfe zwei Opfer wählen.' },
+];
 
 const rand = n => crypto.randomInt(n);
+const pick = list => list[rand(list.length)];
+const shuffle = a => { for (let i = a.length - 1; i > 0; i--) { const j = rand(i + 1); [a[i], a[j]] = [a[j], a[i]]; } return a; };
 const alive = r => r.players.filter(p => p.alive);
 const byId = (r, id) => r.players.find(p => p.id === id);
 const fail = msg => { throw new Error(msg); };
+const has = (r, role) => alive(r).find(p => p.role === role && !p.lost);
 
 function newPlayer(r, name) {
   name = String(name || '').trim().slice(0, 20);
@@ -33,86 +87,142 @@ function newPlayer(r, name) {
 
 function reset(r) {
   clearTimeout(r.timer);
-  Object.assign(r, { phase: 'lobby', night: 0, lovers: [], seen: [], wolfVotes: {}, victim: null,
-    poisoned: null, potions: { heal: true, poison: true }, witchStep: null, seerResult: null,
-    votes: {}, tally: null, news: [], winner: null,
-    chat: [], dchat: [], healed: null, burn: [], burned: false, deaths: null, guarded: null, oldHit: false, ready: [], last: null, hunter: null, after: null });
-  r.players.forEach(p => { p.alive = true; p.role = null; });
+  Object.assign(r, { phase: 'lobby', night: 0, lovers: [], seen: [], wolfVotes: {}, victims: [], poisoned: null, healed: [],
+    potions: { heal: true, poison: true }, seerResult: null, result: null, votes: {}, tally: null, news: [], winner: null,
+    chat: [], dchat: [], lchat: [], burn: [], burned: false, deaths: null, guarded: null, lastGuard: null, oldHit: false, ready: [], last: null,
+    hunter: null, shooters: [], after: null, succ: null, captain: null, elected: false, used: {}, idol: {}, twin: {}, notes: {},
+    swap: null, trap: null, enchanted: [], marked: [], whiteKill: null, wolfGuard: null, nightmare: null, blocked: [], woke: [],
+    blood: false, event: null, eventDue: false, banned: [], teacherUsed: false, noVote: [], ghostVoter: null, shield: null, trusts: {},
+    castleUsed: false, condemned: null, tied: [], mind: null });
+  r.players.forEach(p => Object.assign(p, { alive: true, role: null, startRole: null, wolf: false, open: false, lost: false }));
 }
 
-const maxWolves = n => Math.max(1, Math.floor((n - 1) / 2));
 // Der Erzähler spielt nicht mit
 const seats = r => r.players.filter(p => p.id !== r.narratorId);
 // Wer das Spiel weiterklickt: der Erzähler, sonst der Spielleiter
 const leader = r => r.narratorId || r.hostId;
-const wolfCount = r => r.cfg.wolves || (seats(r).length >= 12 ? 3 : seats(r).length >= 7 ? 2 : 1);
+const specialWolves = r => WOLF_KEYS.filter(k => r.cfg[k]).length;
+const wolfCount = r => r.cfg.wolves ?? Math.max(0, (seats(r).length >= 12 ? 3 : seats(r).length >= 7 ? 2 : 1) - specialWolves(r));
 
 function start(r) {
   const n = seats(r).length;
   if (n < 4) fail('Ihr braucht mindestens 4 Spieler.');
-  const wolves = wolfCount(r);
-  const roles = [...Array(wolves).fill('Werwolf'), ...Object.keys(SPECIAL).filter(k => r.cfg[k]).map(k => SPECIAL[k])];
-  if (wolves > maxWolves(n)) fail(`Bei ${n} Spielern sind höchstens ${maxWolves(n)} Werwölfe möglich.`);
+  const plain = wolfCount(r), wolves = plain + specialWolves(r);
+  if (wolves < 1) fail('Ihr braucht mindestens einen Werwolf.');
+  if (wolves > Math.max(1, Math.floor((n - 1) / 2))) fail(`Bei ${n} Spielern sind höchstens ${Math.max(1, Math.floor((n - 1) / 2))} Werwölfe möglich.`);
+  const roles = [...Array(plain).fill('Werwolf'), ...Object.keys(SPECIAL).filter(k => r.cfg[k]).map(k => SPECIAL[k])];
   if (roles.length > n) fail('Zu viele Rollen für so wenige Spieler. Schalte eine Rolle aus.');
   reset(r);
   while (roles.length < n) roles.push('Dorfbewohner');
-  for (let i = roles.length - 1; i > 0; i--) { const j = rand(i + 1); [roles[i], roles[j]] = [roles[j], roles[i]]; }
-  seats(r).forEach((p, i) => p.role = roles[i]);
+  shuffle(roles);
+  seats(r).forEach((p, i) => Object.assign(p, { role: roles[i], startRole: roles[i], wolf: WOLF_ROLES.includes(roles[i]), open: roles[i] === 'Reine Seele' }));
   if (r.narratorId) Object.assign(byId(r, r.narratorId), { role: 'Erzähler', alive: false });
   r.phase = 'rollen';
 }
 
 function beginNight(r) {
   r.night++;
-  Object.assign(r, { victim: null, poisoned: null, wolfVotes: {}, news: [], votes: {}, tally: null, healed: null, burn: [], burned: false, deaths: null });
-  advance(r, r.night === 1 ? 'amor' : 'beschuetzer');
+  Object.assign(r, { victims: [], poisoned: null, healed: [], wolfVotes: {}, news: [], votes: {}, tally: null, burn: [], burned: false, deaths: null,
+    swap: null, whiteKill: null, wolfGuard: null, woke: [], event: null, eventDue: false, banned: [], noVote: [], ghostVoter: null, shield: null, mind: null,
+    blocked: r.nightmare ? [r.nightmare] : [], nightmare: null, lastGuard: r.guarded, guarded: null });
+  advance(r, 0);
 }
 
-// Abgewählte Rollen werden übersprungen
-function present(r, phase) {
-  const inGame = role => r.players.some(p => p.role === role);
-  if (phase === 'amor' && !inGame('Amor')) phase = 'beschuetzer';
-  if (phase === 'beschuetzer' && !inGame('Beschützer')) { r.guarded = null; phase = 'woelfe'; }
-  if (phase === 'seherin' && !inGame('Seherin')) phase = 'hexe';
-  if (phase === 'hexe' && !inGame('Hexe')) phase = 'morgen';
-  return phase;
-}
-
-// Mit Erzähler schlafen alle, bis er das Zeichen gibt
-function advance(r, phase) {
-  phase = present(r, phase);
+// Nächster Schritt der Nacht ab Position i
+function advance(r, i) {
+  const s = STEPS.slice(i).find(s => present(r, s));
+  const phase = s ? s.key : 'morgen';
   if (!r.narratorId) return enter(r, phase);
   clearTimeout(r.timer);
   r.last = NIGHT.includes(r.phase) ? r.phase : null;
   r.pending = phase; r.phase = 'schlaf';
 }
+const next = r => { const i = NIGHT.indexOf(r.phase); if (i >= 0) advance(r, i + 1); };
+
+// Wer in diesem Schritt wach ist
+function actors(r, key) {
+  if (key === 'woelfe') return alive(r).filter(p => p.wolf);
+  if (key === 'liebende') return r.lovers.map(id => byId(r, id)).filter(p => p.alive);
+  return alive(r).filter(p => p.role === STEP[key].role);
+}
 
 function enter(r, phase) {
   clearTimeout(r.timer);
   if (phase === 'morgen') return morning(r);
-  r.phase = phase;
-  r.seerResult = null;
-  const has = role => alive(r).some(p => p.role === role);
-  let idle = false;
-  if (phase === 'amor') idle = !has('Amor');
-  if (phase === 'seherin') idle = !has('Seherin');
-  if (phase === 'beschuetzer') { idle = !has('Beschützer'); r.lastGuard = r.guarded; r.guarded = null; }
-  if (phase === 'hexe') idle = !has('Hexe') || !((r.potions.heal && r.victim) || r.potions.poison);
+  r.phase = phase; r.seerResult = null; r.result = null;
   // Ohne Erzähler: kurze Pause, damit niemand merkt, dass eine Rolle tot ist
-  if (idle && !r.narratorId) r.timer = setTimeout(() => next(r), PAUSE + rand(PAUSE / 2 + 1));
+  if (!actors(r, phase).length && !r.narratorId) r.timer = setTimeout(() => next(r), PAUSE + rand(Math.floor(PAUSE / 2) + 1));
 }
 
-function next(r) {
-  if (r.phase === 'amor' && !r.lovers.length) return advance(r, 'beschuetzer');
-  const i = NIGHT.indexOf(r.phase);
-  if (i < 0) return;
-  advance(r, NIGHT[i + 1] || 'morgen');
+// Warum jemand seine Fähigkeit gerade nicht nutzen kann
+function reason(r, p, key) {
+  if (p.lost) return 'Du hast deine Fähigkeit vergessen.';
+  if (NIGHT.includes(key) && r.blocked.includes(p.id)) return 'Deine Fähigkeit ist in dieser Nacht blockiert.';
+  if (['illusionist', 'alchimist', 'falle'].includes(key) && r.used[p.id]) return 'Deine Fähigkeit ist verbraucht.';
+  if (key === 'fuchs' && r.used[p.id]) return 'Deine Spürnase hat dich verlassen.';
+  if (key === 'totengraeber' && !seats(r).some(x => !x.alive)) return 'Noch liegt niemand im Grab.';
+  if (key === 'schutzwolf' && !alive(r).some(x => x.wolf && x !== p)) return 'Es gibt keinen anderen Wolf mehr.';
+  if (key === 'weiss' && !alive(r).some(x => x.wolf && x !== p)) return 'Es gibt keinen anderen Wolf mehr.';
+  if (key === 'floete' && !alive(r).some(x => x !== p && !r.enchanted.includes(x.id))) return 'Alle sind bereits verzaubert.';
+  return null;
+}
+
+// Allgemeine Fähigkeiten: was man antippt und was dann passiert
+const living = r => alive(r).map(p => p.id);
+const others = (r, me) => living(r).filter(id => id !== me.id);
+const ABILITY = {
+  wildkind: { text: 'Wer ist dein Vorbild? Stirbt es, wirst du zum Werwolf.', button: 'Als Vorbild wählen', targets: others, run: (r, me, [t]) => { r.idol[me.id] = t; } },
+  doppel: { text: 'Wen suchst du dir aus? Stirbt diese Person, übernimmst du ihre Rolle.', button: 'Wählen', targets: others, run: (r, me, [t]) => { r.twin[me.id] = t; } },
+  wolfshund: { text: 'Zu wem gehörst du? Das lässt sich nicht mehr ändern.', choices: [{ id: 'dorf', label: 'Ich bleibe beim Dorf' }, { id: 'wolf', label: 'Ich schließe mich den Werwölfen an' }],
+    run: (r, me, _, choice) => { me.wolf = choice === 'wolf'; } },
+  illusionist: { text: 'Vertausche zwei Spieler: Alles, was heute Nacht den einen treffen soll, trifft den anderen. Nur einmal pro Spiel.', count: 2, pass: 'Nicht jetzt', button: 'Vertauschen', targets: r => living(r),
+    run: (r, me, ids) => { r.swap = ids; r.used[me.id] = true; } },
+  alchimist: { text: 'Wessen Fähigkeit lähmst du für diese Nacht? Nur einmal pro Spiel.', pass: 'Trank behalten', button: 'Trank einsetzen', targets: others,
+    run: (r, me, [t]) => { r.blocked.push(t); r.used[me.id] = true; } },
+  falle: { text: 'Bei wem stellst du die Falle auf? Sie bleibt dort für den Rest des Spiels.', pass: 'Noch warten', button: 'Falle aufstellen', targets: r => living(r),
+    run: (r, me, [t]) => { r.trap = swapped(r, t); r.used[me.id] = true; } },
+  floete: { text: 'Wen verzauberst du? Sind alle anderen verzaubert, gewinnst du.', count: (r, me) => Math.min(2, ABILITY.floete.targets(r, me).length), button: 'Verzaubern',
+    targets: (r, me) => others(r, me).filter(id => !r.enchanted.includes(id)), run: (r, me, ids) => { r.enchanted.push(...ids.map(t => swapped(r, t))); } },
+  weiss: { text: 'Welchen Werwolf reißt du?', pass: 'Keinen', button: 'Reißen', targets: (r, me) => alive(r).filter(p => p.wolf && p !== me).map(p => p.id),
+    run: (r, me, [t]) => { r.whiteKill = swapped(r, t); } },
+  schutzwolf: { text: 'Welchen Werwolf beschützt du heute Nacht?', button: 'Beschützen', targets: (r, me) => alive(r).filter(p => p.wolf && p !== me).map(p => p.id),
+    run: (r, me, [t]) => { r.wolfGuard = swapped(r, t); } },
+  albtraum: { text: 'Wessen Fähigkeit fällt in der nächsten Nacht aus?', pass: 'Niemanden', button: 'Albtraum schicken', targets: others, run: (r, me, [t]) => { r.nightmare = swapped(r, t); } },
+  schamane: { text: 'Wen zeichnest du? Die Seherin wird in dieser Person einen Werwolf sehen.', pass: 'Niemanden', button: 'Zeichnen',
+    targets: r => alive(r).filter(p => !p.wolf).map(p => p.id), run: (r, me, [t]) => { r.marked.push(swapped(r, t)); } },
+  wolfsseher: { text: 'Wessen Rolle willst du erfahren?', button: 'Ansehen', targets: others,
+    run: (r, me, [t]) => `${byId(r, t).name} ist: ${byId(r, swapped(r, t)).role}.` },
+  fuchs: { text: 'Tippe jemanden an. Du prüfst diese Person und ihre beiden Nachbarn.', button: 'Schnüffeln', targets: r => living(r),
+    run: (r, me, [t]) => {
+      const list = seats(r).filter(p => p.alive), i = list.findIndex(p => p.id === swapped(r, t));
+      const three = [...new Set([-1, 0, 1].map(d => list[(i + d + list.length) % list.length]))];
+      if (three.some(p => p.wolf)) return `Bei ${byId(r, t).name} und den Nachbarn riechst du mindestens einen Werwolf!`;
+      r.used[me.id] = true;
+      return `Bei ${byId(r, t).name} und den Nachbarn ist kein Werwolf. Deine Spürnase ist jetzt verloren.`;
+    } },
+  totengraeber: { text: 'Welches Grab öffnest du?', button: 'Grab öffnen', targets: r => seats(r).filter(p => !p.alive).map(p => p.id),
+    run: (r, me, [t]) => `${byId(r, t).name} war zu Beginn: ${byId(r, t).startRole}.` },
+  nachtwaechter: { text: 'Bei wem schaust du nach?', button: 'Nachsehen', targets: others,
+    run: (r, me, [t]) => `${byId(r, t).name} ${r.woke.includes(swapped(r, t)) ? 'war in dieser Nacht wach.' : 'hat bisher geschlafen.'}` },
+};
+// Der Illusionist vertauscht die Ziele
+const swapped = (r, id) => !r.swap ? id : id === r.swap[0] ? r.swap[1] : id === r.swap[1] ? r.swap[0] : id;
+
+// Wie die Seherin jemanden sieht
+function seenRole(r, p) {
+  if (p.role === 'Schattenwolf') return 'Dorfbewohner';
+  if (r.marked.includes(p.id)) return 'Werwolf';
+  return p.wolf && !WOLF_ROLES.includes(p.role) ? 'Werwolf' : p.role;
 }
 
 // Vorlesetexte für die Toten, ohne zu verraten, wer in der Nacht dahintersteckt
-const pick = list => list[rand(list.length)];
 const AS = { Werwolf: 'ein Werwolf', Amor: 'Amor', Seherin: 'die Seherin', Hexe: 'die Hexe', 'Beschützer': 'der Beschützer',
-  'Jäger': 'der Jäger', 'Alter Mann': 'der Alte Mann', 'Sündenbock': 'der Sündenbock', 'Bürgermeister': 'der Bürgermeister', Dorfbewohner: 'ein Dorfbewohner' };
+  'Jäger': 'der Jäger', 'Alter Mann': 'der Alte Mann', 'Sündenbock': 'der Sündenbock', Dorfbewohner: 'ein Dorfbewohner',
+  Fuchs: 'der Fuchs', 'Reine Seele': 'die Reine Seele', Lehrerin: 'die Lehrerin', Schlossherr: 'der Schlossherr', 'Weißer Werwolf': 'der Weiße Werwolf',
+  Schattenwolf: 'der Schattenwolf', Wolfsseher: 'der Wolfsseher', Albtraumwolf: 'der Albtraumwolf', Schamanenwolf: 'der Schamanenwolf', Schutzwolf: 'der Schutzwolf',
+  Rachewolf: 'der Rachewolf', Jester: 'der Narr', 'Flötenspieler': 'der Flötenspieler', Wolfshund: 'der Wolfshund', Alchimist: 'der Alchimist',
+  Fallensteller: 'der Fallensteller', Illusionist: 'der Illusionist', 'Totengräber': 'der Totengräber', 'Nachtwächter': 'der Nachtwächter',
+  'Doppelgänger': 'der Doppelgänger', Gedankenleser: 'der Gedankenleser', 'Wildes Kind': 'das Wilde Kind' };
 const TEXTE = {
   nacht: [n => `Eine Tür bleibt heute Morgen verschlossen. Als die anderen sie aufbrechen, ist es still im Haus: ${n} hat die Nacht nicht überlebt.`,
     n => `Auf dem Dorfplatz fehlt jemand. Nach langem Suchen findet ihr ${n} leblos am Waldrand.`,
@@ -122,9 +232,11 @@ const TEXTE = {
   dorf: [n => `Das Dorf hat ${n} verbannt. Niemand sagt ein Wort, während die letzte Glut verglimmt.`],
   bock: [n => `Die Stimmen standen gleich, und einer muss dafür büßen: ${n}, der Sündenbock, geht ins Feuer.`],
   jaeger: [n => `Mit letzter Kraft spannt der Jäger seinen Bogen. Der Pfeil fliegt durch die Luft und trifft ${n}.`],
+  rache: [n => `Noch im Sterben schlägt der Wolf die Zähne ein letztes Mal zu und reißt ${n} mit in den Tod.`],
   liebe: [(n, p) => `Doch ${n} und ${p} waren ein Liebespaar. Als ${n} vom Tod von ${p} erfährt, zerbricht ein Herz. ${n} will nicht allein weiterleben und folgt der großen Liebe in den Tod.`,
     (n, p) => `Da sinkt ${n} weinend auf die Knie. Niemand wusste, wie sehr ${n} an ${p} hing. Ohne die große Liebe hört auch dieses Herz auf zu schlagen.`]
 };
+const note = (r, id, msg) => (r.notes[id] ||= []).push(msg);
 
 function kill(r, id, cause, partner) {
   const p = byId(r, id);
@@ -132,69 +244,172 @@ function kill(r, id, cause, partner) {
   p.alive = false;
   const kind = cause === 'nacht' && r.news.length ? 'auch' : cause;
   r.news.push(pick(TEXTE[kind])(p.name, partner) + (r.cfg.showRole ? ` ${p.name} war ${AS[p.role]}.` : ''));
-  if (p.role === 'Jäger') r.hunter = p.id;
+  if ((p.role === 'Jäger' || p.role === 'Rachewolf') && !p.lost) r.shooters.push(p.id);
+  if (r.captain === p.id) { r.captain = null; r.succ = p.id; }
+  alive(r).forEach(x => {
+    if (x.role === 'Wildes Kind' && r.idol[x.id] === p.id && !x.wolf && !x.lost) { x.wolf = true; note(r, x.id, '🐺 Dein Vorbild ist tot. Du bist jetzt ein Werwolf!'); }
+    if (x.role === 'Doppelgänger' && r.twin[x.id] === p.id && !x.lost) {
+      Object.assign(x, { role: p.role, wolf: p.wolf });
+      note(r, x.id, `🪞 ${p.name} ist tot. Du übernimmst die Rolle: ${p.role}.`);
+    }
+  });
   if (r.lovers.includes(id)) kill(r, r.lovers.find(x => x !== id), 'liebe', p.name);
 }
 
 function checkWin(r) {
   const a = alive(r);
-  const wolves = a.filter(p => p.role === 'Werwolf').length;
+  const wolves = a.filter(p => p.wolf);
+  const flute = has(r, 'Flötenspieler');
   if (!a.length) r.winner = 'Niemand hat überlebt.';
   else if (a.length === 2 && r.lovers.length && a.every(p => r.lovers.includes(p.id))) r.winner = 'Das Liebespaar gewinnt!';
-  else if (!wolves) r.winner = 'Das Dorf gewinnt!';
-  else if (wolves >= a.length - wolves) r.winner = 'Die Werwölfe gewinnen!';
+  else if (flute && a.every(p => p === flute || r.enchanted.includes(p.id))) r.winner = 'Der Flötenspieler gewinnt!';
+  else if (!wolves.length) r.winner = 'Das Dorf gewinnt!';
+  else if (wolves.length >= a.length - wolves.length)
+    r.winner = wolves.length === 1 && wolves[0].role === 'Weißer Werwolf' ? 'Der Weiße Werwolf gewinnt!' : 'Die Werwölfe gewinnen!';
   if (r.winner) { clearTimeout(r.timer); r.phase = 'ende'; }
+  return !!r.winner;
 }
 
-// Stirbt der Jäger, schießt er zuerst, danach geht es weiter.
+// Erst schießen Jäger und Rachewolf, dann wird geprüft, ob jemand gewonnen hat, dann geht es weiter
 function finish(r, after) {
-  if (r.hunter && alive(r).length) { clearTimeout(r.timer); r.after = after; r.phase = 'jaeger'; return; }
-  r.hunter = null;
+  clearTimeout(r.timer);
+  r.after = after;
+  if (r.shooters.length && alive(r).length) { r.hunter = r.shooters[0]; r.phase = 'jaeger'; return; }
+  r.shooters = []; r.hunter = null;
+  if (checkWin(r)) return;
+  if (r.succ) { r.phase = 'nachfolge'; return; }
+  if (after === 'tag') return openDay(r);
   r.phase = after;
-  checkWin(r);
-  if (r.phase !== 'tag') return;
-  const wait = (r.cfg.discuss + 10) * SEKUNDE;
-  r.voteAt = Date.now() + wait;
-  if (!r.narratorId) r.timer = setTimeout(() => openVote(r), wait);
 }
 
 function morning(r) {
   clearTimeout(r.timer);
   r.news = [];
   const before = alive(r);
-  let victim = r.victim;
-  if (victim && victim === r.guarded) victim = null;
-  const old = victim && byId(r, victim).role === 'Alter Mann';
-  if (old && !r.oldHit) { r.oldHit = true; victim = null; }
+  const safe = id => r.wolfGuard === id && byId(r, id).wolf;
   // Gift zuerst, damit es beim Alten Mann nicht untergeht
-  if (r.poisoned) kill(r, r.poisoned, 'nacht');
-  if (victim) kill(r, victim, 'nacht');
+  if (r.poisoned && !safe(r.poisoned)) kill(r, r.poisoned, 'nacht');
+  if (r.whiteKill && !safe(r.whiteKill)) kill(r, r.whiteKill, 'nacht');
+  for (const id of r.victims) {
+    const v = byId(r, id);
+    if (id === r.guarded || !v.alive) continue;
+    if (r.trap === id) {
+      const prey = alive(r).filter(p => p.wolf && !safe(p.id) && p !== v), wolf = prey.length && pick(prey);
+      if (wolf) kill(r, wolf.id, 'nacht');
+      continue;
+    }
+    if (v.role === 'Alter Mann' && !v.lost && !r.oldHit) { r.oldHit = true; continue; }
+    kill(r, id, 'nacht');
+  }
   if (!r.news.length) r.news.push('Alle Türen öffnen sich, eine nach der anderen. Ein Glück: In dieser Nacht ist niemand gestorben.');
+  r.blood = false;
   r.deaths = before.filter(p => !p.alive).map(p => p.id);
   finish(r, 'tag');
 }
 
+// ---------- Der Tag ----------
+function discussion(r) {
+  r.phase = 'tag';
+  const wait = (r.cfg.discuss + 10) * SEKUNDE;
+  r.voteAt = Date.now() + wait;
+  clearTimeout(r.timer);
+  if (!r.narratorId) r.timer = setTimeout(() => openVote(r), wait);
+}
+function openDay(r) {
+  if (r.cfg.hauptmann && !r.elected) { r.phase = 'wahl'; r.votes = {}; return; }
+  r.eventDue = !!r.cfg.events && r.night >= 2 && !r.event;
+  discussion(r);
+  // Ohne Erzähler wird die Karte von selbst gezogen
+  if (r.eventDue && !r.narratorId) draw(r);
+}
+const tally = votes => Object.values(votes).reduce((c, id) => (c[id] = (c[id] || 0) + 1, c), {});
+const leaders = count => { const max = Math.max(0, ...Object.values(count)); return Object.keys(count).filter(id => count[id] === max); };
+
+function endElection(r) {
+  const top = leaders(tally(r.votes)).filter(id => byId(r, id).alive);
+  r.captain = top.length ? pick(top) : pick(alive(r)).id;
+  r.elected = true; r.votes = {};
+  openDay(r);
+}
+
+function draw(r) {
+  r.eventDue = false;
+  const dead = seats(r).filter(p => !p.alive);
+  const gifted = alive(r).filter(p => !['Dorfbewohner', 'Werwolf', 'Reine Seele'].includes(p.role) && !p.lost);
+  const pool = {
+    gestaendnis: alive(r).filter(p => !p.open), geisterstimme: dead, seuche: alive(r), amnesie: gifted,
+    auferstehung: dead.filter(p => !p.wolf && !['Flötenspieler', 'Jester'].includes(p.role))
+  };
+  const deck = EVENTS.filter(e => !(e.key in pool) || pool[e.key].length);
+  let n = rand(deck.reduce((s, e) => s + e.weight, 0));
+  const e = deck.find(x => (n -= x.weight) < 0);
+  const p = pool[e.key] && pick(pool[e.key]);
+  r.event = { key: e.key, title: e.title, text: e.text.replace('{n}', p ? p.name : '') };
+  if (e.key === 'gestaendnis') p.open = true;
+  if (e.key === 'geisterstimme') r.ghostVoter = p.id;
+  if (e.key === 'seuche') r.noVote = [p.id];
+  if (e.key === 'amnesie') { p.lost = true; note(r, p.id, '🧠 Amnesie: Du hast deine Sonderfähigkeit für immer vergessen.'); }
+  if (e.key === 'auferstehung') {
+    p.alive = true;
+    r.lovers = r.lovers.includes(p.id) ? [] : r.lovers;
+  }
+  if (e.key === 'blutmond') r.blood = true;
+  if (e.key === 'vertrauensperson') { clearTimeout(r.timer); r.trusts = {}; r.phase = 'vertrauen'; }
+}
+function endTrust(r) {
+  const top = leaders(tally(r.trusts));
+  r.shield = top.length ? pick(top) : null;
+  if (r.shield) r.event = { ...r.event, text: `${byId(r, r.shield).name} genießt das meiste Vertrauen und ist heute vor der Hinrichtung geschützt.` };
+  discussion(r);
+}
+
+// Wer heute abstimmen darf
+function mayVote(r, p) {
+  if (p.id === r.ghostVoter) return true;
+  return p.alive && !r.noVote.includes(p.id) && !r.banned.includes(p.id) && !(p.role === 'Lehrerin' && r.banned.length);
+}
+const voters = r => seats(r).filter(p => mayVote(r, p));
+
 function openVote(r) {
   clearTimeout(r.timer);
+  if (r.phase !== 'tag') return;
+  if (r.eventDue) draw(r);
   if (r.phase !== 'tag') return;
   r.votes = {}; r.phase = 'abstimmung';
 }
 
 function endVote(r) {
   const count = {};
-  Object.entries(r.votes).forEach(([v, id]) => count[id] = (count[id] || 0) + (byId(r, v).role === 'Bürgermeister' ? 2 : 1));
-  const max = Math.max(0, ...Object.values(count));
-  const top = Object.keys(count).filter(id => count[id] === max);
+  Object.entries(r.votes).forEach(([v, id]) => count[id] = (count[id] || 0) + (v === r.captain ? 2 : 1));
+  const top = leaders(count);
   const name = id => byId(r, id).name;
   r.tally = Object.keys(count).sort((a, b) => count[b] - count[a]).map(id => ({ id, name: name(id), n: count[id],
     voters: r.cfg.showVoters ? Object.keys(r.votes).filter(v => r.votes[v] === id).map(name) : null }));
+  r.mind = Object.entries(r.votes).map(([v, id]) => `${name(v)} → ${name(id)}`);
   r.news = []; r.burned = false; r.burn = []; r.deaths = null;
   // Der Sündenbock scheidet bei einer Abstimmung nur aus, wenn er an einem Unentschieden beteiligt ist
-  const goat = top.length > 1 && top.map(id => byId(r, id)).find(p => p.role === 'Sündenbock');
-  // Ins Feuer kommt nur die rausgewählte Karte, wer sonst noch stirbt, wird einfach grau
-  if (top.length === 1 && byId(r, top[0]).role !== 'Sündenbock') { r.burn = [top[0]]; kill(r, top[0], 'dorf'); }
-  else if (goat) { r.burn = [goat.id]; kill(r, goat.id, 'bock'); }
-  else r.news.push('Lange sehen sich die Dorfbewohner an, doch sie werden sich nicht einig. Heute wird niemand ins Feuer geführt.');
+  const goat = top.length > 1 && top.map(id => byId(r, id)).find(p => p.role === 'Sündenbock' && !p.lost);
+  if (goat) return condemn(r, goat.id, 'bock');
+  if (top.length === 1 && !(byId(r, top[0]).role === 'Sündenbock' && !byId(r, top[0]).lost)) return condemn(r, top[0], 'dorf');
+  // Bei Gleichstand entscheidet der Hauptmann
+  const cap = r.captain && byId(r, r.captain);
+  if (top.length > 1 && cap && cap.alive && mayVote(r, cap)) { r.tied = top; r.phase = 'stich'; return; }
+  nobody(r);
+}
+function nobody(r) {
+  r.news.push('Lange sehen sich die Dorfbewohner an, doch sie werden sich nicht einig. Heute wird niemand ins Feuer geführt.');
+  finish(r, 'ergebnis');
+}
+function condemn(r, id, cause) {
+  if (r.shield === id) { r.news.push(`${byId(r, id).name} steht unter dem Schutz des Vertrauens. Heute wird niemand ins Feuer geführt.`); return finish(r, 'ergebnis'); }
+  if (has(r, 'Schlossherr') && !r.castleUsed) { r.condemned = { id, cause }; r.phase = 'gnade'; return; }
+  execute(r, id, cause);
+}
+function execute(r, id, cause) {
+  const p = byId(r, id);
+  r.burn = [id]; // ins Feuer kommt nur die rausgewählte Karte
+  kill(r, id, cause);
+  if (p.role === 'Jester' && !p.lost) { r.winner = 'Der Narr gewinnt!'; r.phase = 'ende'; return; }
   finish(r, 'ergebnis');
 }
 
@@ -203,63 +418,74 @@ function target(r, id) {
   if (!t || !t.alive) fail('Diese Person kann nicht gewählt werden.');
   return t;
 }
+const clean = text => String(text || '').trim().slice(0, 200);
 
 function act(r, me, b) {
   const host = () => { if (r.hostId !== me.id) fail('Das darf nur der Spielleiter.'); };
   const lead = () => { if (leader(r) !== me.id) fail(r.narratorId ? 'Das darf nur der Erzähler.' : 'Das darf nur der Spielleiter.'); };
-  const lobbyMember = () => { host(); if (r.phase !== 'lobby') fail('Die Runde läuft schon.'); const p = byId(r, b.id); if (!p) fail('Diese Person ist nicht im Raum.'); return p; };
-  const turn = (phase, role) => {
-    if (r.phase !== phase || !me.alive || (role && me.role !== role)) fail('Du bist gerade nicht dran.');
+  const lobby = () => { if (r.phase !== 'lobby') fail('Die Runde läuft schon.'); };
+  const lobbyMember = () => { host(); lobby(); const p = byId(r, b.id); if (!p) fail('Diese Person ist nicht im Raum.'); return p; };
+  const phase = (...list) => { if (!list.includes(r.phase)) fail('Jetzt nicht möglich.'); };
+  const turn = (ph, role) => {
+    if (r.phase !== ph || !me.alive || (role && me.role !== role)) fail('Du bist gerade nicht dran.');
+    const why = role && ph !== 'woelfe' && reason(r, me, ph);
+    if (why) fail(why);
+    if (!r.woke.includes(me.id)) r.woke.push(me.id);
   };
   const partner = r.lovers.includes(me.id) ? r.lovers.find(x => x !== me.id) : null;
+
   switch (b.type) {
-    case 'start': host(); if (r.phase !== 'lobby') fail('Die Runde läuft schon.'); return start(r);
+    case 'start': host(); lobby(); return start(r);
     case 'setHost': r.hostId = lobbyMember().id; return;
-    case 'setNarrator': r.narratorId = b.id ? lobbyMember().id : (host(), r.phase === 'lobby' ? null : fail('Die Runde läuft schon.')); return;
-    case 'go': lead(); if (r.phase !== 'schlaf') fail('Jetzt nicht möglich.'); return enter(r, r.pending);
+    case 'setNarrator': if (b.id) r.narratorId = lobbyMember().id; else { host(); lobby(); r.narratorId = null; } return;
+    case 'leave': {
+      lobby();
+      r.players = r.players.filter(p => p !== me);
+      if (r.narratorId === me.id) r.narratorId = null;
+      if (!r.players.length) rooms.delete(r.code);
+      else if (r.hostId === me.id) r.hostId = r.players[0].id;
+      return;
+    }
     case 'settings': {
-      host(); if (r.phase !== 'lobby') fail('Die Runde läuft schon.');
+      host(); lobby();
       if (typeof b.narrator === 'boolean') r.narratorId = b.narrator ? r.narratorId || me.id : null;
-      if (Number.isInteger(b.wolves)) r.cfg.wolves = Math.min(Math.max(b.wolves, 1), 8);
+      if (Number.isInteger(b.wolves)) r.cfg.wolves = Math.min(Math.max(b.wolves, 0), 8);
       if ((b.discuss === 30 || (b.discuss % 60 === 0 && b.discuss >= 60 && b.discuss <= 600))) r.cfg.discuss = b.discuss;
-      [...Object.keys(SPECIAL), 'showVoters', 'showRole'].forEach(k => { if (typeof b[k] === 'boolean') r.cfg[k] = b[k]; });
+      [...Object.keys(SPECIAL), ...OPTIONS].forEach(k => { if (typeof b[k] === 'boolean') r.cfg[k] = b[k]; });
       return;
     }
     case 'preset': {
-      host(); if (r.phase !== 'lobby') fail('Die Runde läuft schon.');
+      host(); lobby();
       const P = PRESETS[b.size];
       if (!P) fail('Diese Vorlage gibt es nicht.');
       r.cfg.wolves = P[0]; Object.keys(SPECIAL).forEach(k => r.cfg[k] = P[1].includes(k)); return;
     }
-    case 'burn': lead(); if (!r.tally || !r.burn.length) fail('Jetzt nicht möglich.'); r.burned = true; return;
     case 'ready':
       if (r.phase !== 'rollen' || !seats(r).includes(me)) fail('Jetzt nicht möglich.');
       if (!r.ready.includes(me.id)) r.ready.push(me.id);
       return;
     case 'night':
-      lead(); if (!['rollen', 'ergebnis'].includes(r.phase)) fail('Jetzt nicht möglich.');
+      lead(); phase('rollen', 'ergebnis');
       if (r.phase === 'rollen' && seats(r).some(p => !r.ready.includes(p.id))) fail('Noch nicht alle sind fertig.');
       return beginNight(r);
-    case 'voteStart': lead(); if (r.phase !== 'tag') fail('Jetzt nicht möglich.'); openVote(r); return;
-    case 'voteEnd': lead(); if (r.phase !== 'abstimmung') fail('Jetzt nicht möglich.'); return endVote(r);
+    case 'go': lead(); phase('schlaf'); return enter(r, r.pending);
+    case 'again': lead(); return reset(r);
+    case 'burn': lead(); if (!r.tally || !r.burn.length) fail('Jetzt nicht möglich.'); r.burned = true; return;
+    case 'draw': lead(); phase('tag'); if (!r.eventDue) fail('Heute gibt es keine Karte mehr.'); return draw(r);
+    case 'voteStart': lead(); phase('tag'); if (r.eventDue) fail('Zieht zuerst die Ereigniskarte.'); return openVote(r);
+    case 'voteEnd': lead(); phase('abstimmung'); return endVote(r);
+    case 'electEnd': lead(); phase('wahl'); return endElection(r);
+    case 'trustEnd': lead(); phase('vertrauen'); return endTrust(r);
     case 'skip':
       lead();
-      if (r.phase === 'jaeger') { r.hunter = null; return finish(r, r.after); }
-      if (!NIGHT.includes(r.phase)) fail('Jetzt nicht möglich.'); return next(r);
-    case 'guard': {
-      turn('beschuetzer', 'Beschützer');
-      const t = target(r, b.id);
-      if (t.id === r.lastGuard) fail('Nicht zweimal hintereinander dieselbe Person.');
-      r.guarded = t.id; return next(r);
-    }
-    case 'shoot': {
-      if (r.phase !== 'jaeger' || r.hunter !== me.id) fail('Du bist gerade nicht dran.');
-      const t = target(r, b.id);
-      r.hunter = null;
-      kill(r, t.id, 'jaeger');
-      return finish(r, r.after);
-    }
-    case 'again': lead(); return reset(r);
+      if (r.phase === 'jaeger') { r.shooters.shift(); return finish(r, r.after); }
+      if (r.phase === 'nachfolge') { r.captain = pick(alive(r)).id; r.succ = null; return finish(r, r.after); }
+      if (r.phase === 'stich') return nobody(r);
+      if (r.phase === 'gnade') return execute(r, r.condemned.id, r.condemned.cause);
+      if (!NIGHT.includes(r.phase)) fail('Jetzt nicht möglich.');
+      if (r.phase === 'amor') r.lovers = r.lovers.length ? r.lovers : [];
+      return next(r);
+
     case 'amor': {
       turn('amor', 'Amor');
       const ids = [...new Set(b.ids || [])];
@@ -273,19 +499,22 @@ function act(r, me, b) {
       if (!r.seen.includes(me.id)) r.seen.push(me.id);
       if (r.seen.length === 2) next(r);
       return;
-    case 'wolf': {
-      turn('woelfe', 'Werwolf');
+    case 'guard': {
+      turn('beschuetzer', 'Beschützer');
       const t = target(r, b.id);
-      if (t.role === 'Werwolf') fail('Diese Person kannst du nicht wählen.');
-      r.wolfVotes[me.id] = t.id;
-      const picks = alive(r).filter(p => p.role === 'Werwolf').map(p => r.wolfVotes[p.id]);
-      if (picks.every(x => x && x === picks[0])) { r.victim = picks[0]; next(r); }
-      return;
+      if (t.id === r.lastGuard) fail('Nicht zweimal hintereinander dieselbe Person.');
+      r.guarded = swapped(r, t.id); return next(r);
     }
-    case 'chat': {
-      turn('woelfe', 'Werwolf');
-      const msg = String(b.text || '').trim().slice(0, 200);
-      if (msg) r.chat = [...r.chat, { name: me.name, text: msg, night: r.night }].slice(-60);
+    case 'wolf': {
+      if (r.phase !== 'woelfe' || !me.alive || !me.wolf) fail('Du bist gerade nicht dran.');
+      if (!r.woke.includes(me.id)) r.woke.push(me.id);
+      const need = r.blood ? Math.min(2, alive(r).length) : 1;
+      const ids = [...new Set(b.ids || [b.id])];
+      if (ids.length !== need) fail(need === 2 ? 'Blutmond: Wählt zwei Opfer.' : 'Wählt genau ein Opfer.');
+      ids.forEach(id => target(r, id));
+      r.wolfVotes[me.id] = ids.sort();
+      const picks = alive(r).filter(p => p.wolf).map(p => r.wolfVotes[p.id] && r.wolfVotes[p.id].join());
+      if (picks.every(x => x && x === picks[0])) { r.victims = r.wolfVotes[me.id].map(id => swapped(r, id)); next(r); }
       return;
     }
     case 'see': {
@@ -293,45 +522,155 @@ function act(r, me, b) {
       if (r.seerResult) fail('Du hast schon eine Karte angesehen.');
       const t = target(r, b.id);
       if (t === me) fail('Deine eigene Karte kennst du schon.');
-      r.seerResult = { id: t.id, name: t.name, role: t.role }; return;
+      r.seerResult = { id: t.id, name: t.name, role: seenRole(r, byId(r, swapped(r, t.id))) }; return;
     }
     case 'seeDone': turn('seherin', 'Seherin'); if (!r.seerResult) fail('Wähle zuerst eine Person.'); return next(r);
-    case 'heal':
+    case 'heal': {
       turn('hexe', 'Hexe');
-      if (!r.potions.heal || !r.victim || (b.id && b.id !== r.victim)) fail('Den Heiltrank kannst du nur auf das Opfer anwenden.');
-      r.healed = r.victim; r.victim = null; r.potions.heal = false; return;
+      const id = b.id || r.victims[0];
+      if (!r.potions.heal || !r.victims.includes(id)) fail('Den Heiltrank kannst du nur auf ein Opfer anwenden.');
+      r.victims = r.victims.filter(x => x !== id); r.healed.push(id); r.potions.heal = false; return;
+    }
     case 'poison':
       turn('hexe', 'Hexe');
       if (!r.potions.poison) fail('Der Gifttrank ist verbraucht.');
       if (b.id === me.id) fail('Du kannst dich nicht selbst vergiften.');
-      r.poisoned = target(r, b.id).id; r.potions.poison = false; return;
+      r.poisoned = swapped(r, target(r, b.id).id); r.potions.poison = false; return;
     case 'witchDone': turn('hexe', 'Hexe'); return next(r);
-    case 'deadChat': {
-      if (me.alive || r.phase === 'lobby') fail('Nur Tote dürfen hier schreiben.');
-      const msg = String(b.text || '').trim().slice(0, 200);
-      if (msg) r.dchat = [...r.dchat, { name: me.name, text: msg, night: r.night }].slice(-80);
+
+    case 'ability': {
+      const a = ABILITY[r.phase];
+      if (!a) fail('Du bist gerade nicht dran.');
+      turn(r.phase, STEP[r.phase].role);
+      if (r.result) fail('Du hast schon gewählt.');
+      let ids = [...new Set(b.ids || [])];
+      if (a.choices) { if (!a.choices.some(c => c.id === b.choice)) fail('Bitte wähle eine Möglichkeit.'); }
+      else {
+        const need = typeof a.count === 'function' ? a.count(r, me) : a.count || 1, ok = a.targets(r, me);
+        if (ids.length !== need || ids.some(id => !ok.includes(id))) fail(need === 1 ? 'Wähle eine Person.' : `Wähle ${need} Personen.`);
+      }
+      const result = a.run(r, me, ids, b.choice);
+      if (typeof result === 'string') { r.result = result; return; }
+      return next(r);
+    }
+    // Schritt beenden: nach einem Ergebnis, beim Verzichten oder wenn die Fähigkeit ausfällt
+    case 'abilityDone': {
+      if (!NIGHT.includes(r.phase) || !me.alive || me.role !== STEP[r.phase].role) fail('Du bist gerade nicht dran.');
+      const a = ABILITY[r.phase];
+      if (!r.result && !reason(r, me, r.phase) && !(a && a.pass)) fail('Du musst erst wählen.');
+      return next(r);
+    }
+    case 'shoot': {
+      if (r.phase !== 'jaeger' || r.hunter !== me.id) fail('Du bist gerade nicht dran.');
+      const t = target(r, b.id);
+      r.shooters.shift();
+      kill(r, t.id, me.role === 'Rachewolf' ? 'rache' : 'jaeger');
+      return finish(r, r.after);
+    }
+    case 'successor': {
+      if (r.phase !== 'nachfolge' || r.succ !== me.id) fail('Du bist gerade nicht dran.');
+      r.captain = target(r, b.id).id; r.succ = null;
+      return finish(r, r.after);
+    }
+    case 'elect': {
+      turn('wahl');
+      r.votes[me.id] = target(r, b.id).id;
+      if (alive(r).every(p => r.votes[p.id])) endElection(r);
       return;
     }
+    case 'trust': {
+      turn('vertrauen');
+      if (b.id === me.id) fail('Wähle jemand anderen.');
+      r.trusts[me.id] = target(r, b.id).id;
+      if (alive(r).every(p => r.trusts[p.id])) endTrust(r);
+      return;
+    }
+    case 'ban': {
+      turn('tag', 'Lehrerin');
+      const ids = [...new Set(b.ids || [])];
+      if (me.lost || r.banned.length) fail('Heute nicht möglich.');
+      if (ids.length < 1 || ids.length > 2 || ids.includes(me.id)) fail('Wähle ein oder zwei andere Personen.');
+      ids.forEach(id => target(r, id));
+      r.banned = ids; return;
+    }
     case 'vote': {
-      turn('abstimmung');
+      if (r.phase !== 'abstimmung' || !mayVote(r, me)) fail('Du darfst gerade nicht abstimmen.');
       const t = target(r, b.id);
       if (t === me || t.id === partner) fail('Diese Person kannst du nicht wählen.');
       r.votes[me.id] = t.id;
-      if (alive(r).every(p => r.votes[p.id])) endVote(r);
+      if (voters(r).every(p => r.votes[p.id])) endVote(r);
+      return;
+    }
+    case 'decide': {
+      if (r.phase !== 'stich' || r.captain !== me.id || !r.tied.includes(b.id)) fail('Du bist gerade nicht dran.');
+      return condemn(r, b.id, 'dorf');
+    }
+    case 'pardon': {
+      if (r.phase !== 'gnade' || !me.alive || me.role !== 'Schlossherr') fail('Du bist gerade nicht dran.');
+      const { id, cause } = r.condemned;
+      if (!b.yes) return execute(r, id, cause);
+      r.castleUsed = true;
+      r.news.push(`Im letzten Moment hebt der Schlossherr die Hand. ${byId(r, id).name} wird begnadigt und darf leben.`);
+      return finish(r, 'ergebnis');
+    }
+
+    case 'chat': {
+      if (r.phase !== 'woelfe' || !me.alive || !me.wolf) fail('Du bist gerade nicht dran.');
+      const msg = clean(b.text);
+      if (msg) r.chat = [...r.chat, { name: me.name, text: msg, night: r.night }].slice(-60);
+      return;
+    }
+    case 'deadChat': {
+      if (me.alive || r.phase === 'lobby') fail('Nur Tote dürfen hier schreiben.');
+      const msg = clean(b.text);
+      if (msg) r.dchat = [...r.dchat, { name: me.name, text: msg, night: r.night }].slice(-80);
+      return;
+    }
+    case 'loveChat': {
+      if (!partner || !me.alive || r.phase === 'lobby') fail('Nur das lebende Liebespaar darf hier schreiben.');
+      const msg = clean(b.text);
+      if (msg) r.lchat = [...r.lchat, { name: me.name, text: msg, night: r.night }].slice(-60);
+      return;
+    }
+    case 'score': {
+      if (me.alive || r.phase === 'lobby' || me.id === r.narratorId) fail('Die Arcade ist nur für Verstorbene.');
+      if (!['tetris', 'tower', 'flappy'].includes(b.game) || !Number.isInteger(b.score) || b.score < 1 || b.score > 1e6) return;
+      const list = r.scores[b.game] || [];
+      const own = list.find(e => e.name === me.name);
+      if (!own) list.push({ name: me.name, score: b.score });
+      else own.score = Math.max(own.score, b.score);
+      r.scores[b.game] = list.sort((x, y) => y.score - x.score).slice(0, 5);
       return;
     }
     default: fail('Unbekannte Aktion.');
   }
 }
 
+// Was der Erzähler über die Nacht wissen muss
+function plan(r) {
+  const current = r.phase === 'schlaf' ? r.pending : r.phase;
+  const at = NIGHT.indexOf(current);
+  return STEPS.filter(s => present(r, s)).map(s => {
+    const holders = s.key === 'woelfe' ? seats(r).filter(p => p.wolf) : s.key === 'liebende' ? r.lovers.map(id => byId(r, id)) : seats(r).filter(p => p.role === s.role);
+    const live = holders.filter(p => p.alive);
+    const why = live.length === 1 && s.key !== 'woelfe' && s.key !== 'liebende' ? reason(r, live[0], s.key) : null;
+    const i = NIGHT.indexOf(s.key);
+    return { key: s.key, role: s.role, name: s.name, who: holders.map(p => p.name).join(', '),
+      note: !live.length ? 'ausgeschieden' : why ? why.replace(/^Du hast deine|^Deine/, 'Die') : 'bereit',
+      state: at < 0 ? (r.phase === 'rollen' ? '' : 'done') : i < at ? 'done' : i === at ? 'now' : '' };
+  });
+}
+
 // Jeder Spieler bekommt nur das, was er wissen darf.
 function view(r, me) {
   const narrator = r.narratorId === me.id;
-  // Tote und Erzähler sehen alle Rollen (der Jäger erst nach seinem Schuss)
-  const all = r.phase !== 'lobby' && (narrator || (!me.alive && me.id !== r.hunter));
+  const playing = r.phase !== 'lobby';
+  // Tote und Erzähler sehen alle Rollen (wer noch schießen darf, erst danach)
+  const all = playing && (narrator || (!me.alive && !r.shooters.includes(me.id)));
   // Das Herz erscheint erst, wenn die Verliebten geweckt wurden
   const asleep = r.phase === 'amor' || (r.phase === 'schlaf' && ['amor', 'liebende'].includes(r.pending));
   const partner = !asleep && r.lovers.includes(me.id) ? byId(r, r.lovers.find(x => x !== me.id)) : null;
+  const pack = me.wolf;
   const v = {
     code: r.code, phase: r.phase, night: r.night, news: r.news, winner: r.winner,
     // In der Lobby: wer einstellen darf. Im Spiel: wer weiterklickt.
@@ -339,41 +678,81 @@ function view(r, me) {
     cfg: { ...r.cfg, narrator: !!r.narratorId, wolves: wolfCount(r), maxWolves: 8 },
     narrator, narratorName: r.narratorId ? byId(r, r.narratorId).name : null,
     members: r.phase === 'lobby' ? r.players.map(p => ({ id: p.id, name: p.name, host: p.id === r.hostId, narrator: p.id === r.narratorId })) : undefined,
-    me: { id: me.id, name: me.name, role: me.role, alive: me.alive },
+    me: { id: me.id, name: me.name, role: me.role, alive: me.alive, wolf: me.wolf, lost: me.lost },
     partner: partner && { id: partner.id, name: partner.name },
-    players: seats(r).map(p => ({ id: p.id, name: p.name, alive: p.alive,
-      role: r.phase === 'ende' || all || p === me || (!p.alive && r.cfg.showRole) || (me.role === 'Werwolf' && p.role === 'Werwolf') ? p.role : null }))
+    captain: r.captain,
+    players: seats(r).map(p => ({ id: p.id, name: p.name, alive: p.alive, wolf: (narrator || all || pack) && p.wolf,
+      role: r.phase === 'ende' || all || p === me || p.open || (!p.alive && r.cfg.showRole) || (pack && p.wolf) ? p.role : null }))
   };
-  const ghost = !me.alive && !['lobby', 'ende', 'jaeger'].includes(r.phase);
-  if (narrator && r.phase !== 'lobby') {
-    Object.assign(v, { pending: r.phase === 'schlaf' ? r.pending : null, lovers: r.lovers, dead: r.dchat, chat: r.chat,
-      ghost: NIGHT.includes(r.phase) || r.phase === 'schlaf' ? { victim: r.victim, poisoned: r.poisoned, guarded: r.guarded } : null });
+  const ghost = !me.alive && !narrator && !['lobby', 'ende', 'jaeger'].includes(r.phase);
+  const night = NIGHT.includes(r.phase) || r.phase === 'schlaf';
+  const marks = () => ({ victims: r.victims, poisoned: r.poisoned, guarded: r.guarded });
+  if (narrator && playing) {
+    Object.assign(v, { pending: r.phase === 'schlaf' ? r.pending : null, lovers: r.lovers, dead: r.dchat, chat: r.chat, love: r.lchat,
+      ghost: night ? marks() : null, plan: r.night ? plan(r) : null, lastStep: r.last && STEP[r.last] });
+    const s = STEP[r.phase === 'schlaf' ? r.pending : r.phase];
+    if (s) v.call = { key: s.key, role: s.role, name: s.name, say: s.say };
   }
   if (r.phase === 'ende') v.lovers = r.lovers; // am Ende sieht jeder, wer verliebt war
   if (r.phase === 'rollen') {
     v.ready = r.ready.includes(me.id);
     if (v.host) v.readyIds = r.ready;
   }
-  if (narrator) v.last = r.last;
   if (r.phase === 'tag') v.secondsLeft = Math.max(0, Math.ceil((r.voteAt - Date.now()) / SEKUNDE));
-  if (r.tally && ['ergebnis', 'ende', 'jaeger'].includes(r.phase)) Object.assign(v, { tally: r.tally, burn: r.burn, burned: r.burned });
+  if (r.event && ['tag', 'vertrauen', 'abstimmung'].includes(r.phase)) v.event = r.event;
+  if (r.eventDue && r.phase === 'tag') v.eventDue = true;
+  if (r.shield) v.shield = r.shield;
+  if (r.tally && ['ergebnis', 'ende', 'jaeger', 'nachfolge'].includes(r.phase)) Object.assign(v, { tally: r.tally, burn: r.burn, burned: r.burned });
   if (r.phase === 'jaeger') v.hunter = r.hunter;
-  if (r.deaths && !r.tally && ['tag', 'ende', 'jaeger'].includes(r.phase)) v.deaths = r.deaths;
-  if (r.phase === 'beschuetzer' && me.role === 'Beschützer') v.lastGuard = r.lastGuard;
+  if (r.phase === 'nachfolge') v.successor = r.succ;
+  if (r.deaths && !r.tally && ['wahl', 'tag', 'ende', 'jaeger', 'nachfolge'].includes(r.phase)) v.deaths = r.deaths;
+  if (playing && !narrator) {
+    v.notes = [...(r.notes[me.id] || [])];
+    if (r.enchanted.includes(me.id)) v.notes.push('🎵 Du wurdest vom Flötenspieler verzaubert.');
+    if (me.role === 'Flötenspieler') v.enchanted = r.enchanted;
+    if (me.role === 'Gedankenleser' && me.alive && !me.lost && r.mind) v.mind = r.mind;
+    if (partner) v.love = r.lchat;
+    if (me.role === 'Wildes Kind' && r.idol[me.id]) v.idol = byId(r, r.idol[me.id]).name;
+    if (me.role === 'Doppelgänger' && r.twin[me.id]) v.idol = byId(r, r.twin[me.id]).name;
+  }
   if (r.phase === 'liebende') v.loveSeen = r.seen.includes(me.id);
-  if (r.phase === 'woelfe' && ((me.role === 'Werwolf' && me.alive) || ghost))
-    v.wolfVotes = Object.entries(r.wolfVotes).map(([w, t]) => `${byId(r, w).name} → ${byId(r, t).name}`);
-  if (r.phase === 'woelfe' && me.role === 'Werwolf' && me.alive) v.chat = r.chat;
+  if (r.phase === 'woelfe' && ((pack && me.alive) || ghost))
+    v.wolfVotes = Object.entries(r.wolfVotes).map(([w, t]) => `${byId(r, w).name} → ${t.map(id => byId(r, id).name).join(' + ')}`);
+  if (r.phase === 'woelfe' && pack && me.alive) { v.chat = r.chat; v.wolfNeed = r.blood ? Math.min(2, alive(r).length) : 1; }
   if (ghost) { // Tote lesen mit und sehen, wen es in der Nacht erwischt
     v.chat = r.chat;
-    if (NIGHT.includes(r.phase) || r.phase === 'schlaf') v.ghost = { victim: r.victim, poisoned: r.poisoned, guarded: r.guarded };
+    if (night) v.ghost = marks();
   }
-  if (!me.alive && r.phase !== 'lobby') v.dead = r.dchat;
-  if (r.phase === 'seherin' && me.role === 'Seherin') v.seerResult = r.seerResult;
-  if (r.phase === 'hexe' && me.role === 'Hexe' && me.alive)
-    v.witch = { victim: r.victim || r.healed, healed: !!r.healed, poisoned: r.poisoned,
-      canHeal: r.potions.heal && !!r.victim, canPoison: r.potions.poison };
-  if (r.phase === 'abstimmung') { v.voted = r.votes[me.id] || null; v.voteCount = Object.keys(r.votes).length; }
+  if (!me.alive && playing) v.dead = r.dchat;
+  if (!me.alive && playing && !narrator) v.scores = r.scores;
+
+  // Wer gerade in der Nacht dran ist
+  if (NIGHT.includes(r.phase) && me.alive && r.phase !== 'woelfe' && me.role === STEP[r.phase].role && r.phase !== 'liebende') {
+    const why = reason(r, me, r.phase), a = ABILITY[r.phase];
+    v.turn = true;
+    if (why) v.blocked = why;
+    else if (a) v.ability = { key: r.phase, text: a.text, button: a.button, pass: a.pass, choices: a.choices, result: r.result,
+      count: a.choices ? 0 : typeof a.count === 'function' ? a.count(r, me) : a.count || 1,
+      targets: a.targets ? a.targets(r, me) : [] };
+    if (!why && r.phase === 'beschuetzer') v.lastGuard = r.lastGuard;
+    if (!why && r.phase === 'seherin') v.seerResult = r.seerResult;
+    if (!why && r.phase === 'hexe') v.witch = { victims: [...r.victims, ...r.healed], healed: r.healed, poisoned: r.poisoned,
+      canHeal: r.potions.heal && !!r.victims.length, canPoison: r.potions.poison };
+  }
+  if (r.phase === 'wahl') { v.voted = r.votes[me.id] || null; v.voteCount = Object.keys(r.votes).length; }
+  if (r.phase === 'vertrauen') { v.voted = r.trusts[me.id] || null; v.voteCount = Object.keys(r.trusts).length; }
+  if (r.phase === 'tag') {
+    v.banned = r.banned; v.noVote = r.noVote;
+    if (me.role === 'Lehrerin' && me.alive && !me.lost && !r.banned.length) v.canBan = true;
+  }
+  if (r.phase === 'abstimmung') {
+    Object.assign(v, { voted: r.votes[me.id] || null, voteCount: Object.keys(r.votes).length, voterCount: voters(r).length, mayVote: mayVote(r, me) });
+  }
+  if (r.phase === 'stich') { v.tied = r.tied; v.decides = r.captain === me.id; }
+  if (r.phase === 'gnade') {
+    v.pardon = me.alive && me.role === 'Schlossherr';
+    if (v.pardon || narrator) v.condemned = byId(r, r.condemned.id).name;
+  }
   return v;
 }
 
@@ -382,26 +761,28 @@ function handle(url, b) {
     let code;
     do code = Array.from({ length: 5 }, () => 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[rand(32)]).join('');
     while (rooms.has(code));
-    const r = { code, players: [], cfg: { wolves: null, amor: true, seherin: true, hexe: true, beschuetzer: false, jaeger: false, alter: false, suendenbock: false, buergermeister: false, discuss: 60, showVoters: false, showRole: true } };
+    const cfg = { wolves: null, discuss: 60, showVoters: false, showRole: true, hauptmann: true, events: true };
+    Object.keys(SPECIAL).forEach(k => cfg[k] = ['amor', 'seherin', 'hexe'].includes(k));
+    const r = { code, players: [], cfg, scores: {} };
     reset(r);
     const p = newPlayer(r, b.name);
     r.hostId = p.id;
     r.narratorId = b.narrator ? p.id : null;
     rooms.set(code, r);
-    r.used = Date.now();
+    r.used_at = Date.now();
     return { code, token: p.token };
   }
   const r = rooms.get(String(b.code || '').trim().toUpperCase());
   if (!r) fail('Diesen Raum gibt es nicht.');
-  r.used = Date.now();
+  r.used_at = Date.now();
   if (url === '/api/join') {
     if (r.phase !== 'lobby') fail('Die Runde läuft schon.');
-    if (seats(r).length >= 18) fail('Der Raum ist voll.');
+    if (seats(r).length >= 30) fail('Der Raum ist voll.');
     return { code: r.code, token: newPlayer(r, b.name).token };
   }
   const me = r.players.find(p => p.token === b.token);
   if (!me) fail('Du bist nicht in diesem Raum.');
-  if (url === '/api/action') act(r, me, b);
+  if (url === '/api/action') { act(r, me, b); if (b.type === 'leave') return { left: true }; }
   else if (url !== '/api/state') fail('Unbekannte Adresse.');
   return view(r, me);
 }
@@ -425,4 +806,4 @@ http.createServer((req, res) => {
   });
 }).listen(PORT, () => console.log('Werwolf läuft auf Port ' + PORT));
 
-setInterval(() => { for (const [c, r] of rooms) if (Date.now() - r.used > 6 * 3600e3) { clearTimeout(r.timer); rooms.delete(c); } }, 600e3).unref();
+setInterval(() => { for (const [c, r] of rooms) if (Date.now() - r.used_at > 6 * 3600e3) { clearTimeout(r.timer); rooms.delete(c); } }, 600e3).unref();
