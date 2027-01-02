@@ -54,19 +54,43 @@ const STEPS = [
 ];
 const STEP = Object.fromEntries(STEPS.map(s => [s.key, s]));
 const NIGHT = STEPS.map(s => s.key);
-const present = (r, s) => (s.when ? s.when(r) : true) && (s.key === 'woelfe' || s.key === 'liebende' || r.players.some(p => p.startRole === s.role || p.role === s.role));
+const present = (r, s) => !(nightIs(r, 'friednacht') && ['woelfe', 'weiss'].includes(s.key)) && (s.when ? s.when(r) : true) && (s.key === 'woelfe' || s.key === 'liebende' || r.players.some(p => p.startRole === s.role || p.role === s.role));
 
-// ---------- Ereigniskarten (40 % neutral, 30 % Dorf, 30 % Wölfe) ----------
-const EVENTS = [
-  { key: 'normal', title: 'Ein ganz normaler Tag', weight: 24, text: 'Es passiert nichts. Die normalen Regeln gelten.' },
-  { key: 'gestaendnis', title: 'Geständnis', weight: 8, text: '{n} muss die eigene Rollenkarte offenlegen.' },
-  { key: 'geisterstimme', title: 'Geisterstimme', weight: 8, text: '{n} ist tot und darf heute trotzdem mit abstimmen.' },
-  { key: 'vertrauensperson', title: 'Vertrauensperson', weight: 24, text: 'Jeder nennt jemanden, dem er vertraut. Wer am häufigsten genannt wird, ist heute vor der Hinrichtung geschützt.' },
-  { key: 'auferstehung', title: 'Auferstehung', weight: 6, text: '{n} kehrt aus dem Reich der Toten zurück.' },
-  { key: 'seuche', title: 'Seuche', weight: 12, text: '{n} ist krank und verliert heute das Stimmrecht.' },
-  { key: 'amnesie', title: 'Amnesie', weight: 12, text: 'Jemand im Dorf vergisst für immer die eigene Sonderfähigkeit.' },
-  { key: 'blutmond', title: 'Blutmond', weight: 6, text: 'Der Mond färbt sich rot. In der nächsten Nacht dürfen die Werwölfe zwei Opfer wählen.' },
+// ---------- Ereigniskarten ----------
+const day = (key, title, weight, text) => ({ key, title, weight, text });
+const DAY_EVENTS = [
+  day('normal', 'Ein ganz normaler Tag', 16, 'Es passiert nichts. Die normalen Regeln gelten.'),
+  day('gestaendnis', 'Geständnis', 5, '{n} muss die eigene Rollenkarte offenlegen.'),
+  day('geisterstimme', 'Geisterstimme', 5, '{n} ist tot und darf heute trotzdem mit abstimmen.'),
+  day('vertrauensperson', 'Vertrauensperson', 7, 'Jeder nennt jemanden, dem er vertraut. Wer am häufigsten genannt wird, ist heute vor der Hinrichtung geschützt.'),
+  day('auferstehung', 'Auferstehung', 2, '{n} kehrt aus dem Reich der Toten zurück.'),
+  day('seuche', 'Seuche', 6, '{n} ist krank und verliert heute das Stimmrecht.'),
+  day('amnesie', 'Amnesie', 5, 'Jemand im Dorf vergisst für immer die eigene Sonderfähigkeit.'),
+  day('schweigen', 'Schweigepflicht', 8, 'Während der Abstimmung darf heute niemand sprechen.'),
+  day('doppelt', 'Doppelte Hinrichtung', 4, 'Heute sterben die zwei Spieler mit den meisten Stimmen.'),
+  day('friedlich', 'Friedlicher Tag', 6, 'Heute wird niemand hingerichtet.'),
+  day('geheim', 'Geheime Abstimmung', 8, 'Heute erfährt niemand, wer wen gewählt hat.'),
+  day('worte', 'Letzte Worte', 8, 'Jeder darf vor der Abstimmung nur noch einen einzigen Satz sagen.'),
+  day('revolution', 'Revolution', 4, 'Der Hauptmann verliert sein Amt. Das Dorf wählt neu.'),
+  day('duell', 'Duell', 6, '{n} müssen sich verteidigen. Nur gegen diese beiden darf gestimmt werden.'),
+  day('zufall', 'Zufallsjustiz', 5, 'Bei Stimmengleichstand entscheidet heute das Los.'),
+  day('begnadigung', 'Begnadigung', 4, 'Der Hauptmann darf die heutige Hinrichtung verhindern.'),
+  day('nachbarn', 'Nachbarschaftsstreit', 5, 'Jeder darf nur gegen einen seiner lebenden Sitznachbarn stimmen.'),
 ];
+const NIGHT_EVENTS = [
+  day('vollmond', 'Vollmond', 20, 'Eine ganz normale Nacht.'),
+  day('blutmond', 'Blutmond', 5, 'Die Werwölfe dürfen in dieser Nacht zwei Opfer wählen.'),
+  day('friednacht', 'Friedliche Nacht', 8, 'Die Werwölfe dürfen in dieser Nacht niemanden töten.'),
+  day('nebel', 'Nebel', 9, 'Die Seherin kann in dieser Nacht niemanden überprüfen.'),
+  day('magisch', 'Magische Nacht', 9, 'Die Seherin darf in dieser Nacht zwei Spieler überprüfen.'),
+  day('wunder', 'Wunderheilung', 10, 'Die Hexe erhält ihren verbrauchten Heiltrank zurück.'),
+  day('fluch', 'Fluch der Hexe', 8, 'Die Hexe darf in dieser Nacht keine Tränke benutzen.'),
+  day('engel', 'Schutzengel', 10, 'Das Los schützt heimlich jemanden vor den Werwölfen.'),
+  day('dunkel', 'Dunkle Magie', 8, 'Der Beschützer verliert für diese Nacht seine Fähigkeit.'),
+  day('unruhig', 'Unruhige Wölfe', 8, 'Die Werwölfe haben nur zehn Sekunden Zeit für ihre Wahl.'),
+];
+const nightIs = (r, key) => !!r.nightEvent && r.nightEvent.key === key;
+const today = (r, key) => !!r.event && r.event.key === key;
 
 const rand = n => crypto.randomInt(n);
 const pick = list => list[rand(list.length)];
@@ -92,7 +116,7 @@ function reset(r) {
     chat: [], dchat: [], lchat: [], burn: [], burned: false, deaths: null, guarded: null, lastGuard: null, oldHit: false, ready: [], last: null,
     hunter: null, shooters: [], after: null, succ: null, captain: null, elected: false, used: {}, idol: {}, twin: {}, notes: {},
     swap: null, trap: null, enchanted: [], marked: [], whiteKill: null, wolfGuard: null, nightmare: null, blocked: [], woke: [],
-    blood: false, event: null, eventDue: false, banned: [], teacherUsed: false, noVote: [], ghostVoter: null, shield: null, trusts: {},
+    blood: false, nextNight: null, nightEvent: null, angel: null, looks: [], duel: null, onlyVoters: null, nextVoters: null, goat: null, asks: [], event: null, eventDue: false, banned: [], teacherUsed: false, noVote: [], ghostVoter: null, shield: null, trusts: {},
     castleUsed: false, condemned: null, tied: [], mind: null });
   r.players.forEach(p => Object.assign(p, { alive: true, role: null, startRole: null, wolf: false, open: false, lost: false }));
 }
@@ -124,7 +148,11 @@ function beginNight(r) {
   r.night++;
   Object.assign(r, { victims: [], poisoned: null, healed: [], wolfVotes: {}, news: [], votes: {}, tally: null, burn: [], burned: false, deaths: null,
     swap: null, whiteKill: null, wolfGuard: null, woke: [], event: null, eventDue: false, banned: [], noVote: [], ghostVoter: null, shield: null, mind: null,
-    blocked: r.nightmare ? [r.nightmare] : [], nightmare: null, lastGuard: r.guarded, guarded: null });
+    blocked: r.nightmare ? [r.nightmare] : [], nightmare: null, lastGuard: r.guarded, guarded: null,
+    nightEvent: r.nextNight, nextNight: null, angel: null, duel: null, onlyVoters: r.nextVoters, nextVoters: null, goat: null, asks: [] });
+  if (nightIs(r, 'blutmond')) r.blood = true;
+  if (nightIs(r, 'wunder')) r.potions.heal = true;
+  if (nightIs(r, 'engel')) r.angel = pick(alive(r)).id;
   advance(r, 0);
 }
 
@@ -149,14 +177,27 @@ function actors(r, key) {
 function enter(r, phase) {
   clearTimeout(r.timer);
   if (phase === 'morgen') return morning(r);
-  r.phase = phase; r.seerResult = null; r.result = null;
+  r.phase = phase; r.seerResult = null; r.looks = []; r.result = null;
+  if (phase === 'woelfe' && nightIs(r, 'unruhig')) { r.voteAt = Date.now() + 10 * SEKUNDE; r.timer = setTimeout(() => rush(r), 10 * SEKUNDE); }
   // Ohne Erzähler: kurze Pause, damit niemand merkt, dass eine Rolle tot ist
   if (!actors(r, phase).length && !r.narratorId) r.timer = setTimeout(() => next(r), PAUSE + rand(Math.floor(PAUSE / 2) + 1));
+}
+
+// Unruhige Wölfe: Nach zehn Sekunden zählt, was bis dahin gewählt wurde
+function rush(r) {
+  if (r.phase !== 'woelfe') return;
+  const count = {};
+  Object.values(r.wolfVotes).flat().forEach(id => count[id] = (count[id] || 0) + 1);
+  r.victims = shuffle(Object.keys(count)).sort((a, b) => count[b] - count[a]).slice(0, r.blood ? 2 : 1).map(id => swapped(r, id));
+  next(r);
 }
 
 // Warum jemand seine Fähigkeit gerade nicht nutzen kann
 function reason(r, p, key) {
   if (p.lost) return 'Du hast deine Fähigkeit vergessen.';
+  if (key === 'seherin' && nightIs(r, 'nebel')) return 'Dichter Nebel: Heute Nacht kannst du niemanden überprüfen.';
+  if (key === 'hexe' && nightIs(r, 'fluch')) return 'Ein Fluch liegt auf dir: Heute Nacht wirken deine Tränke nicht.';
+  if (key === 'beschuetzer' && nightIs(r, 'dunkel')) return 'Dunkle Magie: Heute Nacht kannst du niemanden beschützen.';
   if (NIGHT.includes(key) && r.blocked.includes(p.id)) return 'Deine Fähigkeit ist in dieser Nacht blockiert.';
   if (['illusionist', 'alchimist', 'falle'].includes(key) && r.used[p.id]) return 'Deine Fähigkeit ist verbraucht.';
   if (key === 'fuchs' && r.used[p.id]) return 'Deine Spürnase hat dich verlassen.';
@@ -274,6 +315,7 @@ function checkWin(r) {
 function finish(r, after) {
   clearTimeout(r.timer);
   r.after = after;
+  if (r.goat) { r.phase = 'bock'; return; } // der Sündenbock hat das letzte Wort
   if (r.shooters.length && alive(r).length) { r.hunter = r.shooters[0]; r.phase = 'jaeger'; return; }
   r.shooters = []; r.hunter = null;
   if (checkWin(r)) return;
@@ -292,7 +334,7 @@ function morning(r) {
   if (r.whiteKill && !safe(r.whiteKill)) kill(r, r.whiteKill, 'nacht');
   for (const id of r.victims) {
     const v = byId(r, id);
-    if (id === r.guarded || !v.alive) continue;
+    if (id === r.guarded || id === r.angel || !v.alive) continue;
     if (r.trap === id) {
       const prey = alive(r).filter(p => p.wolf && !safe(p.id) && p !== v), wolf = prey.length && pick(prey);
       if (wolf) kill(r, wolf.id, 'nacht');
@@ -302,6 +344,7 @@ function morning(r) {
     kill(r, id, 'nacht');
   }
   if (!r.news.length) r.news.push('Alle Türen öffnen sich, eine nach der anderen. Ein Glück: In dieser Nacht ist niemand gestorben.');
+  if (r.onlyVoters) r.news.push(`Der Sündenbock hat es so bestimmt: Heute darf nur abstimmen: ${r.onlyVoters.map(id => byId(r, id).name).join(', ')}.`);
   r.blood = false;
   r.deaths = before.filter(p => !p.alive).map(p => p.id);
   finish(r, 'tag');
@@ -313,14 +356,12 @@ function discussion(r) {
   const wait = (r.cfg.discuss + 10) * SEKUNDE;
   r.voteAt = Date.now() + wait;
   clearTimeout(r.timer);
-  if (!r.narratorId) r.timer = setTimeout(() => openVote(r), wait);
+  if (!r.narratorId && !r.eventDue) r.timer = setTimeout(() => openVote(r), wait);
 }
 function openDay(r) {
   if (r.cfg.hauptmann && !r.elected) { r.phase = 'wahl'; r.votes = {}; return; }
   r.eventDue = !!r.cfg.events && r.night >= 2 && !r.event;
   discussion(r);
-  // Ohne Erzähler wird die Karte von selbst gezogen
-  if (r.eventDue && !r.narratorId) draw(r);
 }
 const tally = votes => Object.values(votes).reduce((c, id) => (c[id] = (c[id] || 0) + 1, c), {});
 const leaders = count => { const max = Math.max(0, ...Object.values(count)); return Object.keys(count).filter(id => count[id] === max); };
@@ -332,19 +373,32 @@ function endElection(r) {
   openDay(r);
 }
 
+// Nur Karten, die gerade auch etwas bewirken können
+function drawFrom(cards, pool) {
+  const deck = cards.filter(e => !(e.key in pool) || pool[e.key]);
+  let n = rand(deck.reduce((s, e) => s + e.weight, 0));
+  return deck.find(x => (n -= x.weight) < 0);
+}
 function draw(r) {
   r.eventDue = false;
-  const dead = seats(r).filter(p => !p.alive);
-  const gifted = alive(r).filter(p => !['Dorfbewohner', 'Werwolf', 'Reine Seele'].includes(p.role) && !p.lost);
-  const pool = {
-    gestaendnis: alive(r).filter(p => !p.open), geisterstimme: dead, seuche: alive(r), amnesie: gifted,
+  const dead = seats(r).filter(p => !p.alive), living = alive(r);
+  const gifted = living.filter(p => !['Dorfbewohner', 'Werwolf', 'Reine Seele'].includes(p.role) && !p.lost);
+  const who = {
+    gestaendnis: living.filter(p => !p.open), geisterstimme: dead, seuche: living, amnesie: gifted,
     auferstehung: dead.filter(p => !p.wolf && !['Flötenspieler', 'Jester'].includes(p.role))
   };
-  const deck = EVENTS.filter(e => !(e.key in pool) || pool[e.key].length);
-  let n = rand(deck.reduce((s, e) => s + e.weight, 0));
-  const e = deck.find(x => (n -= x.weight) < 0);
-  const p = pool[e.key] && pick(pool[e.key]);
-  r.event = { key: e.key, title: e.title, text: e.text.replace('{n}', p ? p.name : '') };
+  const captain = r.captain && byId(r, r.captain);
+  const pool = { duell: living.length >= 3, nachbarn: living.length >= 4, doppelt: living.length >= 4,
+    revolution: !!(captain && captain.alive), begnadigung: !!(captain && captain.alive) };
+  Object.keys(who).forEach(k => pool[k] = who[k].length > 0);
+  const e = drawFrom(DAY_EVENTS, pool);
+  const p = who[e.key] && pick(who[e.key]);
+  let text = e.text.replace('{n}', p ? p.name : '');
+  if (e.key === 'duell') {
+    const two = shuffle([...living]).slice(0, 2);
+    r.duel = two.map(x => x.id); text = e.text.replace('{n}', two.map(x => x.name).join(' und '));
+  }
+  r.event = { key: e.key, title: e.title, text };
   if (e.key === 'gestaendnis') p.open = true;
   if (e.key === 'geisterstimme') r.ghostVoter = p.id;
   if (e.key === 'seuche') r.noVote = [p.id];
@@ -353,9 +407,18 @@ function draw(r) {
     p.alive = true;
     r.lovers = r.lovers.includes(p.id) ? [] : r.lovers;
   }
-  if (e.key === 'blutmond') r.blood = true;
-  if (e.key === 'vertrauensperson') { clearTimeout(r.timer); r.trusts = {}; r.phase = 'vertrauen'; }
+  if (e.key === 'vertrauensperson') { clearTimeout(r.timer); r.trusts = {}; r.phase = 'vertrauen'; return; }
+  if (e.key === 'revolution') { clearTimeout(r.timer); r.captain = null; r.elected = false; r.votes = {}; r.phase = 'wahl'; return; }
+  discussion(r); // jetzt läuft die Diskussionszeit
 }
+function drawNight(r) {
+  const holds = role => !!has(r, role);
+  const pool = { nebel: holds('Seherin'), magisch: holds('Seherin'), fluch: holds('Hexe'),
+    wunder: holds('Hexe') && !r.potions.heal, dunkel: holds('Beschützer') };
+  const e = drawFrom(NIGHT_EVENTS, pool);
+  r.nextNight = { key: e.key, title: e.title, text: e.text };
+}
+const nightDue = r => !!r.cfg.events && r.phase === 'ergebnis' && !r.nextNight;
 function endTrust(r) {
   const top = leaders(tally(r.trusts));
   r.shield = top.length ? pick(top) : null;
@@ -363,19 +426,41 @@ function endTrust(r) {
   discussion(r);
 }
 
-// Wer heute abstimmen darf
-function mayVote(r, p) {
+// Wer heute grundsätzlich eine Stimme hat
+function hasVoice(r, p) {
+  if (r.onlyVoters) return p.alive && r.onlyVoters.includes(p.id);
   if (p.id === r.ghostVoter) return true;
   return p.alive && !r.noVote.includes(p.id) && !r.banned.includes(p.id) && !(p.role === 'Lehrerin' && r.banned.length);
 }
+// Gegen wen jemand stimmen darf
+function voteTargets(r, me) {
+  const partner = r.lovers.includes(me.id) ? r.lovers.find(x => x !== me.id) : null;
+  let list = alive(r).filter(p => p !== me && p.id !== partner).map(p => p.id);
+  if (r.duel) list = list.filter(id => r.duel.includes(id));
+  if (today(r, 'nachbarn') && me.alive) {
+    const ring = alive(r), i = ring.indexOf(me);
+    const near = [-1, 1].map(d => ring[(i + d + ring.length) % ring.length].id);
+    list = list.filter(id => near.includes(id));
+  }
+  return list;
+}
+const mayVote = (r, p) => hasVoice(r, p) && voteTargets(r, p).length > 0;
 const voters = r => seats(r).filter(p => mayVote(r, p));
 
+function noVoteDay(r, text) {
+  r.tally = null; r.burn = []; r.deaths = null; r.news = [text];
+  finish(r, 'ergebnis');
+}
 function openVote(r) {
   clearTimeout(r.timer);
   if (r.phase !== 'tag') return;
   if (r.eventDue) draw(r);
   if (r.phase !== 'tag') return;
-  r.votes = {}; r.phase = 'abstimmung';
+  clearTimeout(r.timer);
+  r.votes = {};
+  if (today(r, 'friedlich')) return noVoteDay(r, 'Ein friedlicher Tag: Heute brennt kein Lagerfeuer. Niemand wird hingerichtet.');
+  if (!voters(r).length) return noVoteDay(r, 'Niemand hat heute eine Stimme. Die Abstimmung fällt aus.');
+  r.phase = 'abstimmung';
 }
 
 function endVote(r) {
@@ -383,33 +468,60 @@ function endVote(r) {
   Object.entries(r.votes).forEach(([v, id]) => count[id] = (count[id] || 0) + (v === r.captain ? 2 : 1));
   const top = leaders(count);
   const name = id => byId(r, id).name;
+  const open = r.cfg.showVoters && !today(r, 'geheim');
   r.tally = Object.keys(count).sort((a, b) => count[b] - count[a]).map(id => ({ id, name: name(id), n: count[id],
-    voters: r.cfg.showVoters ? Object.keys(r.votes).filter(v => r.votes[v] === id).map(name) : null }));
+    voters: open ? Object.keys(r.votes).filter(v => r.votes[v] === id).map(name) : null }));
   r.mind = Object.entries(r.votes).map(([v, id]) => `${name(v)} → ${name(id)}`);
   r.news = []; r.burned = false; r.burn = []; r.deaths = null;
+  if (today(r, 'doppelt') && top.length) {
+    const two = shuffle(Object.keys(count)).sort((a, b) => count[b] - count[a]).slice(0, 2);
+    return condemn(r, two, 'dorf');
+  }
   // Der Sündenbock scheidet bei einer Abstimmung nur aus, wenn er an einem Unentschieden beteiligt ist
-  const goat = top.length > 1 && top.map(id => byId(r, id)).find(p => p.role === 'Sündenbock' && !p.lost);
-  if (goat) return condemn(r, goat.id, 'bock');
-  if (top.length === 1 && !(byId(r, top[0]).role === 'Sündenbock' && !byId(r, top[0]).lost)) return condemn(r, top[0], 'dorf');
+  const isGoat = p => p.role === 'Sündenbock' && !p.lost;
+  const goat = top.length > 1 && top.map(id => byId(r, id)).find(isGoat);
+  if (goat) return condemn(r, [goat.id], 'bock');
+  if (top.length === 1 && !isGoat(byId(r, top[0]))) return condemn(r, top, 'dorf');
+  if (top.length > 1 && today(r, 'zufall')) {
+    const lot = pick(top);
+    r.news.push(`Die Stimmen standen gleich. Das Los fällt auf ${name(lot)}.`);
+    return condemn(r, [lot], 'dorf');
+  }
   // Bei Gleichstand entscheidet der Hauptmann
   const cap = r.captain && byId(r, r.captain);
-  if (top.length > 1 && cap && cap.alive && mayVote(r, cap)) { r.tied = top; r.phase = 'stich'; return; }
+  if (top.length > 1 && cap && cap.alive && hasVoice(r, cap)) { r.tied = top; r.phase = 'stich'; return; }
   nobody(r);
 }
 function nobody(r) {
   r.news.push('Lange sehen sich die Dorfbewohner an, doch sie werden sich nicht einig. Heute wird niemand ins Feuer geführt.');
   finish(r, 'ergebnis');
 }
-function condemn(r, id, cause) {
-  if (r.shield === id) { r.news.push(`${byId(r, id).name} steht unter dem Schutz des Vertrauens. Heute wird niemand ins Feuer geführt.`); return finish(r, 'ergebnis'); }
-  if (has(r, 'Schlossherr') && !r.castleUsed) { r.condemned = { id, cause }; r.phase = 'gnade'; return; }
-  execute(r, id, cause);
+function condemn(r, ids, cause) {
+  if (ids.includes(r.shield)) {
+    r.news.push(`${byId(r, r.shield).name} steht unter dem Schutz des Vertrauens und wird nicht ins Feuer geführt.`);
+    ids = ids.filter(id => id !== r.shield);
+  }
+  if (!ids.length) return finish(r, 'ergebnis');
+  const captain = r.captain && byId(r, r.captain), lord = has(r, 'Schlossherr');
+  r.asks = [];
+  if (today(r, 'begnadigung') && captain && captain.alive) r.asks.push({ who: captain.id, kind: 'hauptmann' });
+  if (lord && !r.castleUsed) r.asks.push({ who: lord.id, kind: 'schloss' });
+  r.condemned = { ids, cause };
+  if (r.asks.length) { r.phase = 'gnade'; return; }
+  execute(r, ids, cause);
 }
-function execute(r, id, cause) {
-  const p = byId(r, id);
-  r.burn = [id]; // ins Feuer kommt nur die rausgewählte Karte
-  kill(r, id, cause);
-  if (p.role === 'Jester' && !p.lost) { r.winner = 'Der Narr gewinnt!'; r.phase = 'ende'; return; }
+function execute(r, ids, cause) {
+  let jester = false;
+  r.asks = [];
+  r.burn = ids.filter(id => byId(r, id).alive); // ins Feuer kommen nur die rausgewählten Karten
+  for (const id of r.burn) {
+    const p = byId(r, id);
+    if (!p.alive) continue;
+    if (p.role === 'Jester' && !p.lost) jester = true;
+    if (cause === 'bock' && !p.lost) r.goat = id;
+    kill(r, id, cause);
+  }
+  if (jester) { r.goat = null; r.winner = 'Der Narr gewinnt!'; r.phase = 'ende'; return; }
   finish(r, 'ergebnis');
 }
 
@@ -467,10 +579,12 @@ function act(r, me, b) {
     case 'night':
       lead(); phase('rollen', 'ergebnis');
       if (r.phase === 'rollen' && seats(r).some(p => !r.ready.includes(p.id))) fail('Noch nicht alle sind fertig.');
+      if (nightDue(r)) fail('Zieht zuerst die Ereigniskarte für die Nacht.');
       return beginNight(r);
     case 'go': lead(); phase('schlaf'); return enter(r, r.pending);
     case 'again': lead(); return reset(r);
     case 'burn': lead(); if (!r.tally || !r.burn.length) fail('Jetzt nicht möglich.'); r.burned = true; return;
+    case 'drawNight': lead(); phase('ergebnis'); if (!nightDue(r)) fail('Für diese Nacht liegt schon eine Karte da.'); return drawNight(r);
     case 'draw': lead(); phase('tag'); if (!r.eventDue) fail('Heute gibt es keine Karte mehr.'); return draw(r);
     case 'voteStart': lead(); phase('tag'); if (r.eventDue) fail('Zieht zuerst die Ereigniskarte.'); return openVote(r);
     case 'voteEnd': lead(); phase('abstimmung'); return endVote(r);
@@ -481,7 +595,8 @@ function act(r, me, b) {
       if (r.phase === 'jaeger') { r.shooters.shift(); return finish(r, r.after); }
       if (r.phase === 'nachfolge') { r.captain = pick(alive(r)).id; r.succ = null; return finish(r, r.after); }
       if (r.phase === 'stich') return nobody(r);
-      if (r.phase === 'gnade') return execute(r, r.condemned.id, r.condemned.cause);
+      if (r.phase === 'gnade') return execute(r, r.condemned.ids, r.condemned.cause);
+      if (r.phase === 'bock') { r.goat = null; return finish(r, r.after); }
       if (!NIGHT.includes(r.phase)) fail('Jetzt nicht möglich.');
       if (r.phase === 'amor') r.lovers = r.lovers.length ? r.lovers : [];
       return next(r);
@@ -519,10 +634,11 @@ function act(r, me, b) {
     }
     case 'see': {
       turn('seherin', 'Seherin');
-      if (r.seerResult) fail('Du hast schon eine Karte angesehen.');
+      if (r.looks.length >= (nightIs(r, 'magisch') ? 2 : 1)) fail('Du hast schon eine Karte angesehen.');
       const t = target(r, b.id);
       if (t === me) fail('Deine eigene Karte kennst du schon.');
-      r.seerResult = { id: t.id, name: t.name, role: seenRole(r, byId(r, swapped(r, t.id))) }; return;
+      r.seerResult = { id: t.id, name: t.name, role: seenRole(r, byId(r, swapped(r, t.id))) };
+      r.looks.push(r.seerResult); return;
     }
     case 'seeDone': turn('seherin', 'Seherin'); if (!r.seerResult) fail('Wähle zuerst eine Person.'); return next(r);
     case 'heal': {
@@ -589,29 +705,48 @@ function act(r, me, b) {
       turn('tag', 'Lehrerin');
       const ids = [...new Set(b.ids || [])];
       if (me.lost || r.banned.length) fail('Heute nicht möglich.');
-      if (ids.length < 1 || ids.length > 2 || ids.includes(me.id)) fail('Wähle ein oder zwei andere Personen.');
+      if (ids.length !== 2 || ids.includes(me.id)) fail('Wähle genau zwei andere Personen.');
       ids.forEach(id => target(r, id));
       r.banned = ids; return;
     }
     case 'vote': {
       if (r.phase !== 'abstimmung' || !mayVote(r, me)) fail('Du darfst gerade nicht abstimmen.');
       const t = target(r, b.id);
-      if (t === me || t.id === partner) fail('Diese Person kannst du nicht wählen.');
+      if (!voteTargets(r, me).includes(t.id)) fail('Diese Person kannst du nicht wählen.');
       r.votes[me.id] = t.id;
       if (voters(r).every(p => r.votes[p.id])) endVote(r);
       return;
     }
     case 'decide': {
       if (r.phase !== 'stich' || r.captain !== me.id || !r.tied.includes(b.id)) fail('Du bist gerade nicht dran.');
-      return condemn(r, b.id, 'dorf');
+      return condemn(r, [b.id], 'dorf');
     }
     case 'pardon': {
-      if (r.phase !== 'gnade' || !me.alive || me.role !== 'Schlossherr') fail('Du bist gerade nicht dran.');
-      const { id, cause } = r.condemned;
-      if (!b.yes) return execute(r, id, cause);
+      const ask = r.asks[0];
+      if (r.phase !== 'gnade' || !me.alive || !ask || ask.who !== me.id) fail('Du bist gerade nicht dran.');
+      let { ids, cause } = r.condemned;
+      if (!b.yes) { r.asks.shift(); return r.asks.length ? undefined : execute(r, ids, cause); }
+      if (ask.kind === 'hauptmann') {
+        r.asks = [];
+        r.news.push('Der Hauptmann hebt die Hand: Heute wird niemand hingerichtet.');
+        return finish(r, 'ergebnis');
+      }
       r.castleUsed = true;
-      r.news.push(`Im letzten Moment hebt der Schlossherr die Hand. ${byId(r, id).name} wird begnadigt und darf leben.`);
-      return finish(r, 'ergebnis');
+      const saved = ids.includes(b.id) ? b.id : ids[0];
+      ids = ids.filter(id => id !== saved);
+      r.news.push(`Im letzten Moment hebt der Schlossherr die Hand. ${byId(r, saved).name} wird begnadigt und darf leben.`);
+      if (!ids.length) { r.asks = []; return finish(r, 'ergebnis'); }
+      return execute(r, ids, cause);
+    }
+    // Der Sündenbock bestimmt, wer am nächsten Tag abstimmen darf
+    case 'goat': {
+      if (r.phase !== 'bock' || r.goat !== me.id) fail('Du bist gerade nicht dran.');
+      const ids = [...new Set(b.ids || [])];
+      if (!ids.length) fail('Wähle mindestens eine Person.');
+      ids.forEach(id => target(r, id));
+      r.nextVoters = ids; r.goat = null;
+      r.news.push(`Der Sündenbock spricht sein letztes Wort: Morgen darf nur abstimmen: ${ids.map(id => byId(r, id).name).join(', ')}.`);
+      return finish(r, r.after);
     }
 
     case 'chat': {
@@ -635,11 +770,12 @@ function act(r, me, b) {
     case 'score': {
       if (me.alive || r.phase === 'lobby' || me.id === r.narratorId) fail('Die Arcade ist nur für Verstorbene.');
       if (!['tetris', 'tower', 'flappy'].includes(b.game) || !Number.isInteger(b.score) || b.score < 1 || b.score > 1e6) return;
-      const list = r.scores[b.game] || [];
+      const list = hall[b.game] || [];
       const own = list.find(e => e.name === me.name);
       if (!own) list.push({ name: me.name, score: b.score });
       else own.score = Math.max(own.score, b.score);
-      r.scores[b.game] = list.sort((x, y) => y.score - x.score).slice(0, 5);
+      hall[b.game] = list.sort((x, y) => y.score - x.score).slice(0, 5);
+      saveHall();
       return;
     }
     default: fail('Unbekannte Aktion.');
@@ -666,7 +802,7 @@ function view(r, me) {
   const narrator = r.narratorId === me.id;
   const playing = r.phase !== 'lobby';
   // Tote und Erzähler sehen alle Rollen (wer noch schießen darf, erst danach)
-  const all = playing && (narrator || (!me.alive && !r.shooters.includes(me.id)));
+  const all = playing && (narrator || (!me.alive && !r.shooters.includes(me.id) && r.goat !== me.id));
   // Das Herz erscheint erst, wenn die Verliebten geweckt wurden
   const asleep = r.phase === 'amor' || (r.phase === 'schlaf' && ['amor', 'liebende'].includes(r.pending));
   const partner = !asleep && r.lovers.includes(me.id) ? byId(r, r.lovers.find(x => x !== me.id)) : null;
@@ -682,14 +818,14 @@ function view(r, me) {
     partner: partner && { id: partner.id, name: partner.name },
     captain: r.captain,
     players: seats(r).map(p => ({ id: p.id, name: p.name, alive: p.alive, wolf: (narrator || all || pack) && p.wolf,
-      role: r.phase === 'ende' || all || p === me || p.open || (!p.alive && r.cfg.showRole) || (pack && p.wolf) ? p.role : null }))
+      role: r.phase === 'ende' || all || p === me || p.open || (!p.alive && r.cfg.showRole && p.id !== r.goat) || (pack && p.wolf) ? p.role : null }))
   };
-  const ghost = !me.alive && !narrator && !['lobby', 'ende', 'jaeger'].includes(r.phase);
+  const ghost = !me.alive && r.goat !== me.id && !narrator && !['lobby', 'ende', 'jaeger'].includes(r.phase);
   const night = NIGHT.includes(r.phase) || r.phase === 'schlaf';
   const marks = () => ({ victims: r.victims, poisoned: r.poisoned, guarded: r.guarded });
   if (narrator && playing) {
     Object.assign(v, { pending: r.phase === 'schlaf' ? r.pending : null, lovers: r.lovers, dead: r.dchat, chat: r.chat, love: r.lchat,
-      ghost: night ? marks() : null, plan: r.night ? plan(r) : null, lastStep: r.last && STEP[r.last] });
+      ghost: night ? { ...marks(), angel: r.angel } : null, plan: r.night ? plan(r) : null, lastStep: r.last && STEP[r.last] });
     const s = STEP[r.phase === 'schlaf' ? r.pending : r.phase];
     if (s) v.call = { key: s.key, role: s.role, name: s.name, say: s.say };
   }
@@ -699,7 +835,13 @@ function view(r, me) {
     if (v.host) v.readyIds = r.ready;
   }
   if (r.phase === 'tag') v.secondsLeft = Math.max(0, Math.ceil((r.voteAt - Date.now()) / SEKUNDE));
-  if (r.event && ['tag', 'vertrauen', 'abstimmung'].includes(r.phase)) v.event = r.event;
+  if (r.event && ['tag', 'wahl', 'vertrauen', 'abstimmung', 'stich', 'gnade', 'bock'].includes(r.phase)) v.event = r.event;
+  if (r.event && r.event.key === 'geheim') v.cfg.showVoters = false;
+  const dark = NIGHT.includes(r.phase) || r.phase === 'schlaf' ? r.nightEvent : r.phase === 'ergebnis' ? r.nextNight : null;
+  if (dark) v.nightEvent = dark;
+  if (nightDue(r)) v.nightDue = true;
+  if (r.phase === 'bock') v.goat = r.goat;
+  if (r.phase === 'woelfe' && nightIs(r, 'unruhig')) v.secondsLeft = Math.max(0, Math.ceil((r.voteAt - Date.now()) / SEKUNDE));
   if (r.eventDue && r.phase === 'tag') v.eventDue = true;
   if (r.shield) v.shield = r.shield;
   if (r.tally && ['ergebnis', 'ende', 'jaeger', 'nachfolge'].includes(r.phase)) Object.assign(v, { tally: r.tally, burn: r.burn, burned: r.burned });
@@ -723,8 +865,8 @@ function view(r, me) {
     v.chat = r.chat;
     if (night) v.ghost = marks();
   }
-  if (!me.alive && playing) v.dead = r.dchat;
-  if (!me.alive && playing && !narrator) v.scores = r.scores;
+  if (!me.alive && playing && r.goat !== me.id) v.dead = r.dchat;
+  if (!me.alive && playing && !narrator) v.scores = hall;
 
   // Wer gerade in der Nacht dran ist
   if (NIGHT.includes(r.phase) && me.alive && r.phase !== 'woelfe' && me.role === STEP[r.phase].role && r.phase !== 'liebende') {
@@ -735,7 +877,7 @@ function view(r, me) {
       count: a.choices ? 0 : typeof a.count === 'function' ? a.count(r, me) : a.count || 1,
       targets: a.targets ? a.targets(r, me) : [] };
     if (!why && r.phase === 'beschuetzer') v.lastGuard = r.lastGuard;
-    if (!why && r.phase === 'seherin') v.seerResult = r.seerResult;
+    if (!why && r.phase === 'seherin') { v.seerResult = r.seerResult; v.looks = r.looks; v.looksLeft = (nightIs(r, 'magisch') ? 2 : 1) - r.looks.length; }
     if (!why && r.phase === 'hexe') v.witch = { victims: [...r.victims, ...r.healed], healed: r.healed, poisoned: r.poisoned,
       canHeal: r.potions.heal && !!r.victims.length, canPoison: r.potions.poison };
   }
@@ -746,12 +888,14 @@ function view(r, me) {
     if (me.role === 'Lehrerin' && me.alive && !me.lost && !r.banned.length) v.canBan = true;
   }
   if (r.phase === 'abstimmung') {
-    Object.assign(v, { voted: r.votes[me.id] || null, voteCount: Object.keys(r.votes).length, voterCount: voters(r).length, mayVote: mayVote(r, me) });
+    Object.assign(v, { voted: r.votes[me.id] || null, voteCount: Object.keys(r.votes).length, voterCount: voters(r).length, mayVote: mayVote(r, me), voteTargets: mayVote(r, me) ? voteTargets(r, me) : [] });
   }
   if (r.phase === 'stich') { v.tied = r.tied; v.decides = r.captain === me.id; }
   if (r.phase === 'gnade') {
-    v.pardon = me.alive && me.role === 'Schlossherr';
-    if (v.pardon || narrator) v.condemned = byId(r, r.condemned.id).name;
+    const ask = r.asks[0];
+    v.pardon = me.alive && ask.who === me.id;
+    v.pardonKind = v.pardon || narrator ? ask.kind : undefined;
+    if (v.pardon || narrator) { v.condemned = r.condemned.ids.map(id => byId(r, id).name).join(' und '); v.condemnedIds = r.condemned.ids; }
   }
   return v;
 }
@@ -763,7 +907,7 @@ function handle(url, b) {
     while (rooms.has(code));
     const cfg = { wolves: null, discuss: 60, showVoters: false, showRole: true, hauptmann: true, events: true };
     Object.keys(SPECIAL).forEach(k => cfg[k] = ['amor', 'seherin', 'hexe'].includes(k));
-    const r = { code, players: [], cfg, scores: {} };
+    const r = { code, players: [], cfg };
     reset(r);
     const p = newPlayer(r, b.name);
     r.hostId = p.id;
@@ -787,6 +931,12 @@ function handle(url, b) {
   return view(r, me);
 }
 
+// Arcade-Rangliste: gemeinsam für alle Räume
+const HALL_FILE = process.env.HALL_FILE || path.join(__dirname, 'rangliste.json');
+let hall = {};
+try { hall = JSON.parse(fs.readFileSync(HALL_FILE, 'utf8')) || {}; } catch { /* noch keine Rangliste */ }
+function saveHall() { fs.writeFile(HALL_FILE, JSON.stringify(hall), () => {}); }
+
 http.createServer((req, res) => {
   const send = (status, type, body) => { res.writeHead(status, { 'Content-Type': type, 'Cache-Control': 'no-store' }); res.end(body); };
   if (req.method === 'GET' && /^\/karte-[a-z]+\.jpg$/.test(req.url)) { // eigene Kartenbilder, falls vorhanden
@@ -797,6 +947,7 @@ http.createServer((req, res) => {
     const photo = path.join(__dirname, 'wald.jpg');
     return fs.existsSync(photo) ? send(200, 'image/jpeg', fs.readFileSync(photo)) : send(404, 'text/plain', '');
   }
+  if (req.method === 'GET' && req.url === '/rangliste') return send(200, 'application/json', JSON.stringify(hall));
   if (req.method === 'GET') return send(200, 'text/html; charset=utf-8', fs.readFileSync(path.join(__dirname, 'index.html')));
   let raw = '';
   req.on('data', c => { raw += c; if (raw.length > 5000) req.destroy(); });
